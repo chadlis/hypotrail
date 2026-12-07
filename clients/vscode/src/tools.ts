@@ -8,6 +8,7 @@ import * as path from "node:path";
 import contract from "../contract.json";
 import { checkoutRoot, isLessonTrack, missingInputs, newRequestId, readJourney, readJourneyFold, readLesson, readStudy, readTrackLesson, recordDecision, recordInterruption, runCommand, type Outcome } from "./bridge";
 import { keepPick } from "./journey/picked";
+import { decisionLevel, decisionUnconfirmed, levelLine, PERSON_ONLY_STEPS, PR_LEVEL, recordedInModal, UNDECLARED_LEVEL } from "./person-only";
 import { findStudies, workspaceFolders } from "./studies";
 
 type ReadInput = {
@@ -112,6 +113,7 @@ function sourceOf(input: DecideInput): unknown {
 // words either: the words are the user's, on a Decision whose author is human.
 function proxyRefusal(input: DecideInput): string | undefined {
   if (input.author !== "proxy") return undefined;
+  if (personOnlyQuestion(input)) return PERSON_ONLY_PROXY;
   if (sourceOf(input) === undefined) {
     return `Nothing was sent to the CLI: a Decision whose author is proxy needs a source, which names the rule it was chosen by. Call ${DECIDE} again with source set to that rule.`;
   }
@@ -191,6 +193,35 @@ async function finalTestConfirmed(study: string, input: DecideInput): Promise<bo
   return choice === OPEN_FINAL_TEST;
 }
 
+// A Decision at Model choice or Conclusion is the person's (chadlis/hypotrail#625, #269): a proxy Decision there is refused, and a
+// human one is recorded in the extension's own modal, as `hypotrail_answer` asks it. The final test keeps its own modal above.
+const PERSON_ONLY_PROXY = "Refused (PERSON_ONLY_STEP): model choice and conclusion stay the person's, never a proxy Decision. Nothing was sent to the CLI.";
+
+function personOnlyQuestion(input: DecideInput): boolean {
+  return input.question_id !== FINAL_TEST_QUESTION && PERSON_ONLY_STEPS.some((step) => input.question_id === `journey:${step}`);
+}
+
+// The step's place and name come from the journey's path, as the answer tool's modal shows them.
+async function personOnlyRefusal(study: string, input: DecideInput): Promise<string | undefined> {
+  if (input.author !== "human" || !personOnlyQuestion(input)) return undefined;
+  const read = await readJourney(ROOT, study, "path");
+  const steps = read.outcome === "success" ? read.object.steps as { total?: unknown; list?: unknown } | undefined : undefined;
+  const step = (input.question_id as string).slice("journey:".length);
+  const row = Array.isArray(steps?.list) ? steps.list.find((each) => each?.step === step) : undefined;
+  if (typeof row?.n !== "number" || typeof row.name !== "string" || typeof steps?.total !== "number") {
+    return `Nothing was sent to the CLI: the journey's path could not be read for the extension's dialog. ${READ_AGAIN}`;
+  }
+  // What the record holds, in the confirmation's own lines, then the level the core gives it: words go as `chat_relayed`.
+  const source = sourceOf(input);
+  const level = { pr: PR_LEVEL, relayed: levelLine(true), undeclared: UNDECLARED_LEVEL }[decisionLevel(source as string | undefined, input.words !== undefined)];
+  const lines = [
+    `Question: ${json(input.question)}`, `Option: ${json(input.option)}`, ...(source === undefined ? [] : [`Source: ${json(source)}`]),
+    ...wordsLines(input), level,
+  ];
+  if (await recordedInModal(`Step ${row.n}/${steps.total} · ${row.name}`, lines)) return undefined;
+  return `Refused (${decisionUnconfirmed.code}): ${decisionUnconfirmed.message}`;
+}
+
 export const decideTool: vscode.LanguageModelTool<DecideInput> = {
   // Runs the checks and the walk and nothing else: it starts no process and writes nothing. A refusal is thrown, so
   // that no confirmation is asked for a Decision that would not be sent.
@@ -208,6 +239,8 @@ export const decideTool: vscode.LanguageModelTool<DecideInput> = {
     if (!(await finalTestConfirmed(resolved.study, input))) {
       return answer(`Nothing was sent to the CLI: the user did not open the final test in the extension's dialog. Ask the user whether to open it, then call ${DECIDE} again.`);
     }
+    const personOnly = await personOnlyRefusal(resolved.study, input);
+    if (personOnly !== undefined) return answer(personOnly);
     const source = sourceOf(input);
     const outcome = await recordDecision(ROOT, resolved.study, {
       question: input.question as string,
@@ -229,7 +262,7 @@ export const decideTool: vscode.LanguageModelTool<DecideInput> = {
 
 const READ_LIMIT = 8_000;
 const ASK_FOR_ONE = "Ask for one part, one step or one station.";
-const READ_PARTS = ["pause", "cards", "path", "glossary", "status", "lesson", "fold", "resume"] as const;
+const READ_PARTS = ["pause", "cards", "path", "glossary", "status", "lesson", "fold", "resume", "audit"] as const;
 const FOLDS = ["data_card", "quality_first", "quality_second", "step_card"] as const;
 
 // The text of an engine fold's segments, in order.
@@ -281,6 +314,25 @@ function resumeResult(write_sequence: number, recap: string, changes: unknown[])
     page = next;
   }
   return readResult(line, { ...base, since });
+}
+
+// The audit's lines from the first, as many as the read's byte bound holds; `next_since` names where the next page starts.
+function auditResult(write_sequence: number, automation_mode: unknown, lines: unknown[]): vscode.LanguageModelToolResult {
+  const line = "Study audit: one line per write, in write order. Each Decision's provenance (its authority, guidance, rationale and agent) is declared, not authenticated. Relay these lines; add no figure of your own.";
+  const full = renderRead(line, { write_sequence, automation_mode, audit: lines });
+  if (Buffer.byteLength(full) <= READ_LIMIT) return answer(full);
+  const page: unknown[] = [];
+  let last: string | undefined;
+  for (const item of lines) {
+    const row = item as Record<string, unknown> | null;
+    const end = row?.end_sequence ?? row?.write_sequence;
+    if (!isWriteSequence(end)) break;
+    const next = renderRead(line, { write_sequence, automation_mode, audit: [...page, item], next_since: end });
+    if (Buffer.byteLength(next) > READ_LIMIT) break;
+    page.push(item);
+    last = next;
+  }
+  return last === undefined ? readText(`${json(["write_sequence", "automation_mode", "audit"])}\n${ASK_FOR_ONE}`) : answer(last);
 }
 
 function readRefusal(outcome: Exclude<Outcome, { outcome: "success" }>): vscode.LanguageModelToolResult {
@@ -389,8 +441,11 @@ export const packReadTool: vscode.LanguageModelTool<ReadInput> = {
     const { study, track, step, value, station, fields, fold, at_sequence, since, delegation } = options.input;
     const requested = options.input.part;
     const part = requested === undefined ? (track === undefined ? "pause" : "lesson") : requested;
-    if (!isReadPart(part)) return readText("Choose pause, cards, path, glossary, status, lesson, fold or resume.");
-    if (part === "resume" ? !isWriteSequence(since) || !nonempty(study) : since !== undefined) {
+    if (!isReadPart(part)) return readText("Choose pause, cards, path, glossary, status, lesson, fold, resume or audit.");
+    if (part === "audit" && since !== undefined && !isWriteSequence(since)) {
+      return readText("For an audit page, give as since the next_since of the previous page.");
+    }
+    if (part !== "audit" && (part === "resume" ? !isWriteSequence(since) || !nonempty(study) : since !== undefined)) {
       return readText("For a resumed read, give part resume, the Study and its last Write sequence from this conversation as since.");
     }
     if (delegation !== undefined && (typeof delegation !== "boolean" || part !== "pause")) {
@@ -442,6 +497,15 @@ export const packReadTool: vscode.LanguageModelTool<ReadInput> = {
         return readText("The Study did not return a usable recap and changes. Read it again before continuing.");
       }
       return resumeResult(write_sequence, steps.recap, changes);
+    }
+    if (part === "audit") {
+      const read = await readJourney(ROOT, resolved.study, "audit", undefined, undefined, since as number | undefined);
+      if (read.outcome !== "success") return readRefusal(read);
+      const { write_sequence, automation_mode, audit } = read.object;
+      if (!isWriteSequence(write_sequence) || !Array.isArray(audit) || (automation_mode !== null && typeof automation_mode !== "string")) {
+        return readText("The Study did not return a usable audit. Read it again.");
+      }
+      return auditResult(write_sequence, automation_mode, audit);
     }
     const currentStep = step ?? (part === "pause" || part === "cards" ? "current" : undefined);
     const outcome = await readJourney(ROOT, resolved.study, part, currentStep, value, undefined, delegation === true);
@@ -631,8 +695,9 @@ function publicTouched(args: string[], read: Record<string, unknown>): string[] 
 }
 
 // Every check of the contract, in its order: the Study, the input, and for assess, compare and report a read of the Study. Otherwise
-// the arguments the command is started with.
-export async function runChecked(input: RunInput): Promise<
+// the arguments the command is started with. A `delivery` (the deliver tool's lesson page, notebook or workbench) skips the scan of
+// public_check Attempts: the CLI admits them under its lock only for the deliver tool, once the final test's opening is recorded.
+export async function runChecked(input: RunInput, delivery = false): Promise<
   { study: string; args: string[] } | { study: string; recovery: Recovery; text: string } | { refusal: Refusal }
 > {
   const resolved = typeof input.study === "string" && input.study !== "" ? await studyOf(input.study, RUN) : { refusal: await noStudyGivenTo(RUN) };
@@ -655,7 +720,7 @@ export async function runChecked(input: RunInput): Promise<
     return refused(RANKING_HELD_OUT_REFUSED, PROTECTED_RANKING_REASON);
   }
   if (read.outcome !== "success") return refused("STATUS_UNREADABLE", `the read of the Study did not succeed (${read.outcome}), so what the command would touch is not known.`);
-  const touched = publicTouched(result.args, read.object);
+  const touched = delivery ? [] : publicTouched(result.args, read.object);
   if (touched.length > 0) return refused("PUBLIC_CHECK_REFUSED", `the command would touch Attempts on public_check, the held-out pass, where the chat has no place: ${json(touched)}.`);
   return { study: resolved.study, args: result.args };
 }

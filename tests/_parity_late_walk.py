@@ -156,6 +156,9 @@ STATES = (
     ("18-done", None),
 )
 KEPT_STATES = tuple(state for state, _ in STATES if state != "12b-model_variant-run")
+# The kept states the twin also captured with its What if view open (tests/fixtures/parity/reference-en/*@whatif.json)
+# once the Comparisons are registered.
+WHATIF_STATES = ("14-model_choice-pause", "18-done")
 # The value the chat picks at a sealed choice of the approved twin, whose kept view shows the proposal of that pick.
 SELECTED = {"06-success_criterion-pause": "0.1", "14-model_choice-pause": "linear"}
 # The words the person types in the approved twin (spec v2 §1.4, steps 12 to 14).
@@ -217,6 +220,8 @@ _GIT_COMMIT = re.compile(r"(?<![0-9a-f])[0-9a-f]{40}(?![0-9a-f])")  # the checko
 _PLACEHOLDER = re.compile(r"(?:[a-z_]+-)?(?:SHA256|UUID|SHORT)")
 _SHORT = re.compile(r"\b([a-z_]+)-[0-9a-f]{16}\b")
 _TIME = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:\+00:00|Z)")
+# The draft's rationale names its Comparison by the first eight characters of its ID.
+_RESULT = re.compile(r"\(result [0-9a-f]{8}\)")
 
 
 _CODE_STATE = {"commit": "COMMIT", "dirty": "DIRTY", "local_code_fingerprint": "FINGERPRINT", "size_bytes": "SIZE"}  # the writing checkout and platform, not the Study
@@ -243,17 +248,20 @@ def kept_text(raw: str, study) -> str:
     """A read as kept: record IDs, digests, times and the scratch folder replaced, floats at six significant digits."""
     text = _UUID.sub("UUID", raw.replace(str(study), "SCRATCH"))
     text = _SHORT.sub(r"\1-SHORT", _TIME.sub("TIME", _GIT_COMMIT.sub("COMMIT", _DIGEST.sub("SHA256", text))))
+    text = _RESULT.sub("(result SHORT)", text)
     return json.dumps(_rounded(json.loads(text)), ensure_ascii=False, indent=1, sort_keys=True) + "\n"
 
 
 def kept_reads(study, state) -> dict:
     """The reads kept at a state: `status`, the whole `journey` read, as the panel reads it once the chat picked the
-    state's selected value, and the Data view the panel reads beside it."""
+    state's selected value, the Data view the panel reads beside it, and at the twin's What if captures the `whatif`
+    part the open drawer reads."""
     picked = ("--step", "current", "--value", SELECTED[state]) if state in SELECTED else ()
     reads = {}
+    whatif = (("whatif", ("journey", "--study", study, "--part", "whatif", "--json")),) if state in WHATIF_STATES else ()
     for name, arguments in (("status", ("status", "--study", study, "--json")),
                             ("journey", ("journey", "--study", study, "--part", "all", *picked, "--json")),
-                            ("data", ("journey", "--study", study, "--part", "data", "--json"))):
+                            ("data", ("journey", "--study", study, "--part", "data", "--json")), *whatif):
         code, raw, err = run_cli(*arguments)
         assert code == 0 and err == "", (state, name, raw)
         reads[f"{state}.{name}.out"] = kept_text(raw, study)

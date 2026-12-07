@@ -1,0 +1,102 @@
+{
+  "distribution_before_after": {
+    "id": "prep.changed",
+    "text": "Did preparation change the distribution?",
+    "chart": "distribution_before_after",
+    "chart_data": {
+      "column": "displacement",
+      "result_id": "exploration-SHA256",
+      "bins": [
+        {
+          "low": 0.0,
+          "high": 40.0,
+          "n_rows": 300,
+          "share": 0.75,
+          "closed": "left"
+        },
+        {
+          "low": 40.0,
+          "high": 80.0,
+          "n_rows": 60,
+          "share": 0.15,
+          "closed": "left"
+        },
+        {
+          "low": 80.0,
+          "high": 400.0,
+          "n_rows": 40,
+          "share": 0.1,
+          "closed": "both"
+        }
+      ],
+      "log_bins": [
+        {
+          "low": 1.0,
+          "high": 3.0,
+          "n_rows": 120,
+          "share": 0.3,
+          "closed": "left"
+        },
+        {
+          "low": 3.0,
+          "high": 10.0,
+          "n_rows": 140,
+          "share": 0.35,
+          "closed": "left"
+        },
+        {
+          "low": 10.0,
+          "high": 30.0,
+          "n_rows": 100,
+          "share": 0.25,
+          "closed": "left"
+        },
+        {
+          "low": 30.0,
+          "high": 400.0,
+          "n_rows": 40,
+          "share": 0.1,
+          "closed": "both"
+        }
+      ]
+    }
+  },
+  "residual_by_feature": {
+    "id": "variants.shape",
+    "text": "Where does the model miss?",
+    "chart": "residual_by_feature",
+    "chart_data": {
+      "column": "engine.size:cc",
+      "result_id": "UUID",
+      "unit": "mpg",
+      "groups": [
+        {
+          "value": "(0.999, 2.0]",
+          "n": 80,
+          "mean_residual": 1.25
+        },
+        {
+          "value": "(2.0, 5.7]",
+          "n": 80,
+          "mean_residual": -0.75
+        }
+      ]
+    }
+  },
+  "dev_vs_final": {
+    "id": "final.gap",
+    "text": "Does the final test agree with development?",
+    "chart": "dev_vs_final",
+    "chart_data": {
+      "measure": "MAE (mpg).fold:1",
+      "development": {
+        "model": 2.5,
+        "reference": 6.0
+      },
+      "final": {
+        "model": 2.75,
+        "reference": 6.25
+      }
+    }
+  }
+}

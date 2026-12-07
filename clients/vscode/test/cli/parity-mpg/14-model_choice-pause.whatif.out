@@ -1,0 +1,5639 @@
+{
+ "language": "en",
+ "ok": true,
+ "schema_version": "journey/1",
+ "whatif": {
+  "models": [
+   {
+    "by_feature": [
+     {
+      "binned": false,
+      "binning": null,
+      "column": "origin",
+      "groups": [
+       {
+        "mae": 10.6322,
+        "mean_residual": -0.290346,
+        "n": 140,
+        "small_cell": false,
+        "value": "1"
+       },
+       {
+        "mae": 11.2907,
+        "mean_residual": 0.994061,
+        "n": 140,
+        "small_cell": false,
+        "value": "2"
+       },
+       {
+        "mae": 10.1921,
+        "mean_residual": -0.821002,
+        "n": 120,
+        "small_cell": false,
+        "value": "3"
+       }
+      ]
+     },
+     {
+      "binned": false,
+      "binning": null,
+      "column": "cylinders",
+      "groups": [
+       {
+        "mae": 10.6322,
+        "mean_residual": -0.290346,
+        "n": 140,
+        "small_cell": false,
+        "value": "4"
+       },
+       {
+        "mae": 11.2907,
+        "mean_residual": 0.994061,
+        "n": 140,
+        "small_cell": false,
+        "value": "6"
+       },
+       {
+        "mae": 10.1921,
+        "mean_residual": -0.821002,
+        "n": 120,
+        "small_cell": false,
+        "value": "8"
+       }
+      ]
+     },
+     {
+      "binned": true,
+      "binning": "5 quantile bins of the rows shown",
+      "column": "displacement",
+      "groups": [
+       {
+        "mae": 11.0245,
+        "mean_residual": -0.01796,
+        "n": 80,
+        "small_cell": false,
+        "value": "(99.999, 118.0]"
+       },
+       {
+        "mae": 10.3306,
+        "mean_residual": 0.00969,
+        "n": 80,
+        "small_cell": false,
+        "value": "(118.0, 136.0]"
+       },
+       {
+        "mae": 11.2325,
+        "mean_residual": 0.06694,
+        "n": 80,
+        "small_cell": false,
+        "value": "(136.0, 154.0]"
+       },
+       {
+        "mae": 10.7667,
+        "mean_residual": -0.0745475,
+        "n": 80,
+        "small_cell": false,
+        "value": "(154.0, 172.0]"
+       },
+       {
+        "mae": 10.2989,
+        "mean_residual": 0.0158775,
+        "n": 80,
+        "small_cell": false,
+        "value": "(172.0, 190.0]"
+       }
+      ]
+     },
+     {
+      "binned": true,
+      "binning": "5 quantile bins of the rows shown",
+      "column": "horsepower",
+      "groups": [
+       {
+        "mae": 10.2519,
+        "mean_residual": -7.91321,
+        "n": 80,
+        "small_cell": false,
+        "value": "(39.999, 46.016]"
+       },
+       {
+        "mae": 10.3413,
+        "mean_residual": -7.5294,
+        "n": 80,
+        "small_cell": false,
+        "value": "(46.016, 87.232]"
+       },
+       {
+        "mae": 8.88405,
+        "mean_residual": -3.53355,
+        "n": 80,
+        "small_cell": false,
+        "value": "(87.232, 198.342]"
+       },
+       {
+        "mae": 8.83564,
+        "mean_residual": 4.0257,
+        "n": 80,
+        "small_cell": false,
+        "value": "(198.342, 414.034]"
+       },
+       {
+        "mae": 15.3402,
+        "mean_residual": 14.9505,
+        "n": 80,
+        "small_cell": false,
+        "value": "(414.034, 769.0]"
+       }
+      ]
+     },
+     {
+      "binned": true,
+      "binning": "5 quantile bins of the rows shown",
+      "column": "weight",
+      "groups": [
+       {
+        "mae": 10.4183,
+        "mean_residual": -5.37971,
+        "n": 80,
+        "small_cell": false,
+        "value": "(1499.999, 1521.221]"
+       },
+       {
+        "mae": 10.731,
+        "mean_residual": -5.47501,
+        "n": 80,
+        "small_cell": false,
+        "value": "(1521.221, 1540.073]"
+       },
+       {
+        "mae": 9.4966,
+        "mean_residual": -3.52077,
+        "n": 80,
+        "small_cell": false,
+        "value": "(1540.073, 1558.927]"
+       },
+       {
+        "mae": 9.46437,
+        "mean_residual": 2.06615,
+        "n": 80,
+        "small_cell": false,
+        "value": "(1558.927, 1577.779]"
+       },
+       {
+        "mae": 13.5429,
+        "mean_residual": 12.3093,
+        "n": 80,
+        "small_cell": false,
+        "value": "(1577.779, 1599.0]"
+       }
+      ]
+     }
+    ],
+    "comparison": {
+     "difference": null,
+     "id": "UUID",
+     "level": 0.95,
+     "mae": {
+      "high": 11.5191,
+      "low": 9.97139,
+      "point": 10.7306
+     },
+     "replicates": 2000
+    },
+    "configuration": "mean_baseline",
+    "draft": {
+     "note": "Draft only: nothing was recorded. Proposing creates a proposal, not a decision.",
+     "proposable": true,
+     "rationale": "Chosen by the junior in the companion's What if? view (result SHORT).",
+     "restatement": "Keep the mean as the model. On the out-of-fold predictions of the 400 development rows its mean absolute error is 10.73 mpg against 7.32 for the linear model (paired difference of the linear model -3.41, interval -4.19 to -2.65). These predictions were used to choose, so the figures are development evidence and optimistic."
+    },
+    "largest": [
+     {
+      "observed": 84.833,
+      "prediction": 37.878,
+      "residual": 46.955,
+      "row_key": "synthetic-19-19",
+      "values": {
+       "cylinders": "6",
+       "displacement": "160",
+       "horsepower": "769",
+       "origin": "2",
+       "weight": "1599"
+      }
+     },
+     {
+      "observed": 75.288,
+      "prediction": 38.4645,
+      "residual": 36.8235,
+      "row_key": "synthetic-19-17",
+      "values": {
+       "cylinders": "6",
+       "displacement": "140",
+       "horsepower": "769",
+       "origin": "2",
+       "weight": "1589.526"
+      }
+     },
+     {
+      "observed": 74.887,
+      "prediction": 38.4645,
+      "residual": 36.4225,
+      "row_key": "synthetic-18-18",
+      "values": {
+       "cylinders": "4",
+       "displacement": "120",
+       "horsepower": "659.847",
+       "origin": "1",
+       "weight": "1593.789"
+      }
+     },
+     {
+      "observed": 74.751,
+      "prediction": 38.4645,
+      "residual": 36.2865,
+      "row_key": "synthetic-17-19",
+      "values": {
+       "cylinders": "8",
+       "displacement": "100",
+       "horsepower": "562.172",
+       "origin": "3",
+       "weight": "1598.053"
+      }
+     },
+     {
+      "observed": 70.399,
+      "prediction": 37.878,
+      "residual": 32.521,
+      "row_key": "synthetic-19-14",
+      "values": {
+       "cylinders": "6",
+       "displacement": "110",
+       "horsepower": "769",
+       "origin": "2",
+       "weight": "1575.316"
+      }
+     }
+    ],
+    "predicted": [
+     41.9052,
+     38.4645,
+     41.9052,
+     38.4645,
+     40.463,
+     37.878,
+     40.7173,
+     41.9052,
+     38.4645,
+     40.463,
+     37.878,
+     40.7173,
+     40.463,
+     37.878,
+     40.7173,
+     41.9052,
+     38.4645,
+     40.463,
+     37.878,
+     40.7173,
+     38.4645,
+     40.463,
+     38.4645,
+     40.463,
+     37.878,
+     40.7173,
+     41.9052,
+     38.4645,
+     40.463,
+     37.878,
+     40.7173,
+     41.9052,
+     37.878,
+     40.7173,
+     41.9052,
+     38.4645,
+     40.463,
+     37.878,
+     40.7173,
+     41.9052,
+     41.9052,
+     38.4645,
+     41.9052,
+     38.4645,
+     40.463,
+     37.878,
+     40.7173,
+     41.9052,
+     38.4645,
+     40.463,
+     37.878,
+     40.7173,
+     40.463,
+     37.878,
+     40.7173,
+     41.9052,
+     38.4645,
+     40.463,
+     37.878,
+     40.7173,
+     38.4645,
+     40.463,
+     38.4645,
+     40.463,
+     37.878,
+     40.7173,
+     41.9052,
+     38.4645,
+     40.463,
+     37.878,
+     40.7173,
+     41.9052,
+     37.878,
+     40.7173,
+     41.9052,
+     38.4645,
+     40.463,
+     37.878,
+     40.7173,
+     41.9052,
+     40.463,
+     37.878,
+     40.463,
+     37.878,
+     40.7173,
+     41.9052,
+     38.4645,
+     40.463,
+     37.878,
+     40.7173,
+     41.9052,
+     38.4645,
+     40.7173,
+     41.9052,
+     38.4645,
+     40.463,
+     37.878,
+     40.7173,
+     41.9052,
+     38.4645,
+     37.878,
+     40.7173,
+     37.878,
+     40.7173,
+     41.9052,
+     38.4645,
+     40.463,
+     37.878,
+     40.7173,
+     41.9052,
+     38.4645,
+     40.463,
+     41.9052,
+     38.4645,
+     40.463,
+     37.878,
+     40.7173,
+     41.9052,
+     38.4645,
+     40.463,
+     40.7173,
+     41.9052,
+     40.7173,
+     41.9052,
+     38.4645,
+     40.463,
+     37.878,
+     40.7173,
+     41.9052,
+     38.4645,
+     40.463,
+     37.878,
+     38.4645,
+     40.463,
+     37.878,
+     40.7173,
+     41.9052,
+     38.4645,
+     40.463,
+     37.878,
+     41.9052,
+     38.4645,
+     41.9052,
+     38.4645,
+     40.463,
+     37.878,
+     40.7173,
+     41.9052,
+     38.4645,
+     40.463,
+     37.878,
+     40.7173,
+     40.463,
+     37.878,
+     40.7173,
+     41.9052,
+     38.4645,
+     40.463,
+     37.878,
+     40.7173,
+     38.4645,
+     40.463,
+     38.4645,
+     40.463,
+     37.878,
+     40.7173,
+     41.9052,
+     38.4645,
+     40.463,
+     37.878,
+     40.7173,
+     41.9052,
+     37.878,
+     40.7173,
+     41.9052,
+     38.4645,
+     40.463,
+     37.878,
+     40.7173,
+     41.9052,
+     40.463,
+     37.878,
+     40.463,
+     37.878,
+     40.7173,
+     41.9052,
+     38.4645,
+     40.463,
+     37.878,
+     40.7173,
+     41.9052,
+     38.4645,
+     40.7173,
+     41.9052,
+     38.4645,
+     40.463,
+     37.878,
+     40.7173,
+     41.9052,
+     38.4645,
+     37.878,
+     40.7173,
+     37.878,
+     40.7173,
+     41.9052,
+     38.4645,
+     40.463,
+     37.878,
+     40.7173,
+     41.9052,
+     38.4645,
+     40.463,
+     41.9052,
+     38.4645,
+     40.463,
+     37.878,
+     40.7173,
+     41.9052,
+     38.4645,
+     40.463,
+     40.7173,
+     41.9052,
+     40.7173,
+     41.9052,
+     38.4645,
+     40.463,
+     37.878,
+     40.7173,
+     41.9052,
+     38.4645,
+     40.463,
+     37.878,
+     38.4645,
+     40.463,
+     37.878,
+     40.7173,
+     41.9052,
+     38.4645,
+     40.463,
+     37.878,
+     40.463,
+     37.878,
+     40.463,
+     37.878,
+     40.7173,
+     41.9052,
+     38.4645,
+     40.463,
+     37.878,
+     40.7173,
+     41.9052,
+     38.4645,
+     40.7173,
+     41.9052,
+     38.4645,
+     40.463,
+     37.878,
+     40.7173,
+     41.9052,
+     38.4645,
+     37.878,
+     40.7173,
+     37.878,
+     40.7173,
+     41.9052,
+     38.4645,
+     40.463,
+     37.878,
+     40.7173,
+     41.9052,
+     38.4645,
+     40.463,
+     41.9052,
+     38.4645,
+     40.463,
+     37.878,
+     40.7173,
+     41.9052,
+     38.4645,
+     40.463,
+     40.7173,
+     41.9052,
+     40.7173,
+     41.9052,
+     38.4645,
+     40.463,
+     37.878,
+     40.7173,
+     41.9052,
+     38.4645,
+     40.463,
+     37.878,
+     38.4645,
+     40.463,
+     37.878,
+     40.7173,
+     41.9052,
+     38.4645,
+     40.463,
+     37.878,
+     41.9052,
+     38.4645,
+     41.9052,
+     38.4645,
+     40.463,
+     37.878,
+     40.7173,
+     41.9052,
+     38.4645,
+     40.463,
+     37.878,
+     40.7173,
+     40.463,
+     37.878,
+     40.7173,
+     41.9052,
+     38.4645,
+     40.463,
+     37.878,
+     40.7173,
+     38.4645,
+     40.463,
+     38.4645,
+     40.463,
+     37.878,
+     40.7173,
+     41.9052,
+     38.4645,
+     40.463,
+     37.878,
+     40.7173,
+     41.9052,
+     37.878,
+     40.7173,
+     41.9052,
+     38.4645,
+     40.463,
+     37.878,
+     40.7173,
+     41.9052,
+     40.463,
+     37.878,
+     40.463,
+     37.878,
+     40.7173,
+     41.9052,
+     38.4645,
+     40.463,
+     37.878,
+     40.7173,
+     41.9052,
+     38.4645,
+     40.7173,
+     41.9052,
+     38.4645,
+     40.463,
+     37.878,
+     40.7173,
+     41.9052,
+     38.4645,
+     37.878,
+     40.7173,
+     37.878,
+     40.7173,
+     41.9052,
+     38.4645,
+     40.463,
+     37.878,
+     40.7173,
+     41.9052,
+     38.4645,
+     40.463,
+     41.9052,
+     38.4645,
+     40.463,
+     37.878,
+     40.7173,
+     41.9052,
+     38.4645,
+     40.463,
+     40.7173,
+     41.9052,
+     40.7173,
+     41.9052,
+     38.4645,
+     40.463,
+     37.878,
+     40.7173,
+     41.9052,
+     38.4645,
+     40.463,
+     37.878,
+     38.4645,
+     40.463,
+     37.878,
+     40.7173,
+     41.9052,
+     38.4645,
+     40.463,
+     37.878
+    ],
+    "scatter": {
+     "n_rows": 400,
+     "n_shown": 150,
+     "points": [
+      {
+       "observed": 40.841,
+       "prediction": 37.878
+      },
+      {
+       "observed": 35.913,
+       "prediction": 37.878
+      },
+      {
+       "observed": 49.63,
+       "prediction": 37.878
+      },
+      {
+       "observed": 46.673,
+       "prediction": 37.878
+      },
+      {
+       "observed": 41.13,
+       "prediction": 37.878
+      },
+      {
+       "observed": 56.545,
+       "prediction": 37.878
+      },
+      {
+       "observed": 45.333,
+       "prediction": 37.878
+      },
+      {
+       "observed": 43.079,
+       "prediction": 37.878
+      },
+      {
+       "observed": 47.791,
+       "prediction": 37.878
+      },
+      {
+       "observed": 54.607,
+       "prediction": 37.878
+      },
+      {
+       "observed": 47.662,
+       "prediction": 37.878
+      },
+      {
+       "observed": 67.95,
+       "prediction": 37.878
+      },
+      {
+       "observed": 57.547,
+       "prediction": 37.878
+      },
+      {
+       "observed": 53.141,
+       "prediction": 37.878
+      },
+      {
+       "observed": 59.289,
+       "prediction": 37.878
+      },
+      {
+       "observed": 62.118,
+       "prediction": 37.878
+      },
+      {
+       "observed": 59.361,
+       "prediction": 37.878
+      },
+      {
+       "observed": 60.967,
+       "prediction": 37.878
+      },
+      {
+       "observed": 35.975,
+       "prediction": 37.878
+      },
+      {
+       "observed": 33.425,
+       "prediction": 37.878
+      },
+      {
+       "observed": 44.392,
+       "prediction": 37.878
+      },
+      {
+       "observed": 41.627,
+       "prediction": 37.878
+      },
+      {
+       "observed": 36.601,
+       "prediction": 37.878
+      },
+      {
+       "observed": 34.453,
+       "prediction": 37.878
+      },
+      {
+       "observed": 39.237,
+       "prediction": 37.878
+      },
+      {
+       "observed": 35.282,
+       "prediction": 37.878
+      },
+      {
+       "observed": 48.921,
+       "prediction": 37.878
+      },
+      {
+       "observed": 40.567,
+       "prediction": 37.878
+      },
+      {
+       "observed": 36.509,
+       "prediction": 37.878
+      },
+      {
+       "observed": 40.395,
+       "prediction": 37.878
+      },
+      {
+       "observed": 36.028,
+       "prediction": 38.4645
+      },
+      {
+       "observed": 34.683,
+       "prediction": 38.4645
+      },
+      {
+       "observed": 43.529,
+       "prediction": 38.4645
+      },
+      {
+       "observed": 38.457,
+       "prediction": 38.4645
+      },
+      {
+       "observed": 38.788,
+       "prediction": 38.4645
+      },
+      {
+       "observed": 47.648,
+       "prediction": 38.4645
+      },
+      {
+       "observed": 48.031,
+       "prediction": 38.4645
+      },
+      {
+       "observed": 41.597,
+       "prediction": 38.4645
+      },
+      {
+       "observed": 42.074,
+       "prediction": 38.4645
+      },
+      {
+       "observed": 51.146,
+       "prediction": 38.4645
+      },
+      {
+       "observed": 44.723,
+       "prediction": 38.4645
+      },
+      {
+       "observed": 61.464,
+       "prediction": 38.4645
+      },
+      {
+       "observed": 53.333,
+       "prediction": 38.4645
+      },
+      {
+       "observed": 47.75,
+       "prediction": 38.4645
+      },
+      {
+       "observed": 53.242,
+       "prediction": 38.4645
+      },
+      {
+       "observed": 74.887,
+       "prediction": 38.4645
+      },
+      {
+       "observed": 56.672,
+       "prediction": 38.4645
+      },
+      {
+       "observed": 62.838,
+       "prediction": 38.4645
+      },
+      {
+       "observed": 52.146,
+       "prediction": 38.4645
+      },
+      {
+       "observed": 32.213,
+       "prediction": 38.4645
+      },
+      {
+       "observed": 31.048,
+       "prediction": 38.4645
+      },
+      {
+       "observed": 46.505,
+       "prediction": 38.4645
+      },
+      {
+       "observed": 31.863,
+       "prediction": 38.4645
+      },
+      {
+       "observed": 46.247,
+       "prediction": 38.4645
+      },
+      {
+       "observed": 34.995,
+       "prediction": 38.4645
+      },
+      {
+       "observed": 30.932,
+       "prediction": 38.4645
+      },
+      {
+       "observed": 33.17,
+       "prediction": 38.4645
+      },
+      {
+       "observed": 51.788,
+       "prediction": 38.4645
+      },
+      {
+       "observed": 35.38,
+       "prediction": 38.4645
+      },
+      {
+       "observed": 37.134,
+       "prediction": 38.4645
+      },
+      {
+       "observed": 38.632,
+       "prediction": 40.463
+      },
+      {
+       "observed": 25.215,
+       "prediction": 40.463
+      },
+      {
+       "observed": 37.352,
+       "prediction": 40.463
+      },
+      {
+       "observed": 45.474,
+       "prediction": 40.463
+      },
+      {
+       "observed": 28.191,
+       "prediction": 40.463
+      },
+      {
+       "observed": 44.139,
+       "prediction": 40.463
+      },
+      {
+       "observed": 35.868,
+       "prediction": 40.463
+      },
+      {
+       "observed": 32.538,
+       "prediction": 40.463
+      },
+      {
+       "observed": 35.181,
+       "prediction": 40.463
+      },
+      {
+       "observed": 54.793,
+       "prediction": 40.463
+      },
+      {
+       "observed": 39.015,
+       "prediction": 40.463
+      },
+      {
+       "observed": 41.071,
+       "prediction": 40.463
+      },
+      {
+       "observed": 46.379,
+       "prediction": 40.463
+      },
+      {
+       "observed": 42.956,
+       "prediction": 40.463
+      },
+      {
+       "observed": 56.614,
+       "prediction": 40.463
+      },
+      {
+       "observed": 70.244,
+       "prediction": 40.463
+      },
+      {
+       "observed": 57.623,
+       "prediction": 40.463
+      },
+      {
+       "observed": 54.722,
+       "prediction": 40.463
+      },
+      {
+       "observed": 25.301,
+       "prediction": 40.463
+      },
+      {
+       "observed": 32.348,
+       "prediction": 40.463
+      },
+      {
+       "observed": 23.707,
+       "prediction": 40.463
+      },
+      {
+       "observed": 40.662,
+       "prediction": 40.463
+      },
+      {
+       "observed": 28.902,
+       "prediction": 40.463
+      },
+      {
+       "observed": 23.886,
+       "prediction": 40.463
+      },
+      {
+       "observed": 29.278,
+       "prediction": 40.463
+      },
+      {
+       "observed": 28.406,
+       "prediction": 40.463
+      },
+      {
+       "observed": 34.923,
+       "prediction": 40.463
+      },
+      {
+       "observed": 48.2,
+       "prediction": 40.463
+      },
+      {
+       "observed": 32.205,
+       "prediction": 40.463
+      },
+      {
+       "observed": 27.721,
+       "prediction": 40.463
+      },
+      {
+       "observed": 44.811,
+       "prediction": 40.7173
+      },
+      {
+       "observed": 31.118,
+       "prediction": 40.7173
+      },
+      {
+       "observed": 22.573,
+       "prediction": 40.7173
+      },
+      {
+       "observed": 48.572,
+       "prediction": 40.7173
+      },
+      {
+       "observed": 36.264,
+       "prediction": 40.7173
+      },
+      {
+       "observed": 30.515,
+       "prediction": 40.7173
+      },
+      {
+       "observed": 46.48,
+       "prediction": 40.7173
+      },
+      {
+       "observed": 36.594,
+       "prediction": 40.7173
+      },
+      {
+       "observed": 45.195,
+       "prediction": 40.7173
+      },
+      {
+       "observed": 38.383,
+       "prediction": 40.7173
+      },
+      {
+       "observed": 46.165,
+       "prediction": 40.7173
+      },
+      {
+       "observed": 38.738,
+       "prediction": 40.7173
+      },
+      {
+       "observed": 58.822,
+       "prediction": 40.7173
+      },
+      {
+       "observed": 49.793,
+       "prediction": 40.7173
+      },
+      {
+       "observed": 46.491,
+       "prediction": 40.7173
+      },
+      {
+       "observed": 52.175,
+       "prediction": 40.7173
+      },
+      {
+       "observed": 53.295,
+       "prediction": 40.7173
+      },
+      {
+       "observed": 51.107,
+       "prediction": 40.7173
+      },
+      {
+       "observed": 36.383,
+       "prediction": 40.7173
+      },
+      {
+       "observed": 24.185,
+       "prediction": 40.7173
+      },
+      {
+       "observed": 24.702,
+       "prediction": 40.7173
+      },
+      {
+       "observed": 24.932,
+       "prediction": 40.7173
+      },
+      {
+       "observed": 30.577,
+       "prediction": 40.7173
+      },
+      {
+       "observed": 25.575,
+       "prediction": 40.7173
+      },
+      {
+       "observed": 41.556,
+       "prediction": 40.7173
+      },
+      {
+       "observed": 29.124,
+       "prediction": 40.7173
+      },
+      {
+       "observed": 24.085,
+       "prediction": 40.7173
+      },
+      {
+       "observed": 27.753,
+       "prediction": 40.7173
+      },
+      {
+       "observed": 28.844,
+       "prediction": 40.7173
+      },
+      {
+       "observed": 26.696,
+       "prediction": 40.7173
+      },
+      {
+       "observed": 22.754,
+       "prediction": 41.9052
+      },
+      {
+       "observed": 24.86,
+       "prediction": 41.9052
+      },
+      {
+       "observed": 18.066,
+       "prediction": 41.9052
+      },
+      {
+       "observed": 27.389,
+       "prediction": 41.9052
+      },
+      {
+       "observed": 32.043,
+       "prediction": 41.9052
+      },
+      {
+       "observed": 27.997,
+       "prediction": 41.9052
+      },
+      {
+       "observed": 45.235,
+       "prediction": 41.9052
+      },
+      {
+       "observed": 33.04,
+       "prediction": 41.9052
+      },
+      {
+       "observed": 30.154,
+       "prediction": 41.9052
+      },
+      {
+       "observed": 35.954,
+       "prediction": 41.9052
+      },
+      {
+       "observed": 37.896,
+       "prediction": 41.9052
+      },
+      {
+       "observed": 33.421,
+       "prediction": 41.9052
+      },
+      {
+       "observed": 58.443,
+       "prediction": 41.9052
+      },
+      {
+       "observed": 45.817,
+       "prediction": 41.9052
+      },
+      {
+       "observed": 39.744,
+       "prediction": 41.9052
+      },
+      {
+       "observed": 44.307,
+       "prediction": 41.9052
+      },
+      {
+       "observed": 49.729,
+       "prediction": 41.9052
+      },
+      {
+       "observed": 44.325,
+       "prediction": 41.9052
+      },
+      {
+       "observed": 18.13,
+       "prediction": 41.9052
+      },
+      {
+       "observed": 22.607,
+       "prediction": 41.9052
+      },
+      {
+       "observed": 15.931,
+       "prediction": 41.9052
+      },
+      {
+       "observed": 31.752,
+       "prediction": 41.9052
+      },
+      {
+       "observed": 20.67,
+       "prediction": 41.9052
+      },
+      {
+       "observed": 17.952,
+       "prediction": 41.9052
+      },
+      {
+       "observed": 18.646,
+       "prediction": 41.9052
+      },
+      {
+       "observed": 27.149,
+       "prediction": 41.9052
+      },
+      {
+       "observed": 20.89,
+       "prediction": 41.9052
+      },
+      {
+       "observed": 21.906,
+       "prediction": 41.9052
+      },
+      {
+       "observed": 24.366,
+       "prediction": 41.9052
+      },
+      {
+       "observed": 24.022,
+       "prediction": 41.9052
+      }
+     ],
+     "sampling": "150 rows evenly spaced in prediction order"
+    }
+   },
+   {
+    "by_feature": [
+     {
+      "binned": false,
+      "binning": null,
+      "column": "origin",
+      "groups": [
+       {
+        "mae": 7.33911,
+        "mean_residual": 8.88009e-06,
+        "n": 140,
+        "small_cell": false,
+        "value": "1"
+       },
+       {
+        "mae": 7.46062,
+        "mean_residual": -0.000808045,
+        "n": 140,
+        "small_cell": false,
+        "value": "2"
+       },
+       {
+        "mae": 7.14597,
+        "mean_residual": 0.000932348,
+        "n": 120,
+        "small_cell": false,
+        "value": "3"
+       }
+      ]
+     },
+     {
+      "binned": false,
+      "binning": null,
+      "column": "cylinders",
+      "groups": [
+       {
+        "mae": 7.33911,
+        "mean_residual": 8.88009e-06,
+        "n": 140,
+        "small_cell": false,
+        "value": "4"
+       },
+       {
+        "mae": 7.46062,
+        "mean_residual": -0.000808045,
+        "n": 140,
+        "small_cell": false,
+        "value": "6"
+       },
+       {
+        "mae": 7.14597,
+        "mean_residual": 0.000932348,
+        "n": 120,
+        "small_cell": false,
+        "value": "8"
+       }
+      ]
+     },
+     {
+      "binned": true,
+      "binning": "5 quantile bins of the rows shown",
+      "column": "displacement",
+      "groups": [
+       {
+        "mae": 7.3896,
+        "mean_residual": -0.0195141,
+        "n": 80,
+        "small_cell": false,
+        "value": "(99.999, 118.0]"
+       },
+       {
+        "mae": 7.2096,
+        "mean_residual": 0.00400717,
+        "n": 80,
+        "small_cell": false,
+        "value": "(118.0, 136.0]"
+       },
+       {
+        "mae": 7.36548,
+        "mean_residual": 0.067477,
+        "n": 80,
+        "small_cell": false,
+        "value": "(136.0, 154.0]"
+       },
+       {
+        "mae": 7.37144,
+        "mean_residual": -0.0724531,
+        "n": 80,
+        "small_cell": false,
+        "value": "(154.0, 172.0]"
+       },
+       {
+        "mae": 7.28237,
+        "mean_residual": 0.020483,
+        "n": 80,
+        "small_cell": false,
+        "value": "(172.0, 190.0]"
+       }
+      ]
+     },
+     {
+      "binned": true,
+      "binning": "5 quantile bins of the rows shown",
+      "column": "horsepower",
+      "groups": [
+       {
+        "mae": 7.13157,
+        "mean_residual": 2.49605,
+        "n": 80,
+        "small_cell": false,
+        "value": "(39.999, 46.016]"
+       },
+       {
+        "mae": 7.16512,
+        "mean_residual": -0.312664,
+        "n": 80,
+        "small_cell": false,
+        "value": "(46.016, 87.232]"
+       },
+       {
+        "mae": 7.53443,
+        "mean_residual": -2.70807,
+        "n": 80,
+        "small_cell": false,
+        "value": "(87.232, 198.342]"
+       },
+       {
+        "mae": 7.28985,
+        "mean_residual": -2.23362,
+        "n": 80,
+        "small_cell": false,
+        "value": "(198.342, 414.034]"
+       },
+       {
+        "mae": 7.49752,
+        "mean_residual": 2.7583,
+        "n": 80,
+        "small_cell": false,
+        "value": "(414.034, 769.0]"
+       }
+      ]
+     },
+     {
+      "binned": true,
+      "binning": "5 quantile bins of the rows shown",
+      "column": "weight",
+      "groups": [
+       {
+        "mae": 7.24072,
+        "mean_residual": 3.44593,
+        "n": 80,
+        "small_cell": false,
+        "value": "(1499.999, 1521.221]"
+       },
+       {
+        "mae": 7.26255,
+        "mean_residual": -1.70874,
+        "n": 80,
+        "small_cell": false,
+        "value": "(1521.221, 1540.073]"
+       },
+       {
+        "mae": 7.61064,
+        "mean_residual": -3.51789,
+        "n": 80,
+        "small_cell": false,
+        "value": "(1540.073, 1558.927]"
+       },
+       {
+        "mae": 7.315,
+        "mean_residual": -1.70301,
+        "n": 80,
+        "small_cell": false,
+        "value": "(1558.927, 1577.779]"
+       },
+       {
+        "mae": 7.18958,
+        "mean_residual": 3.48371,
+        "n": 80,
+        "small_cell": false,
+        "value": "(1577.779, 1599.0]"
+       }
+      ]
+     }
+    ],
+    "comparison": {
+     "difference": {
+      "high": -2.65255,
+      "low": -4.18941,
+      "point": -3.40693
+     },
+     "id": "UUID",
+     "level": 0.95,
+     "mae": {
+      "high": 7.76713,
+      "low": 6.88463,
+      "point": 7.3237
+     },
+     "replicates": 2000
+    },
+    "configuration": "linear",
+    "draft": {
+     "note": "Draft only: nothing was recorded. Proposing creates a proposal, not a decision.",
+     "proposable": true,
+     "rationale": "Chosen by the junior in the companion's What if? view (result SHORT).",
+     "restatement": "Adopt the linear model. On the out-of-fold predictions of the 400 development rows its mean absolute error is 7.32 mpg against 10.73 for the mean (paired difference -3.41, interval -4.19 to -2.65). These predictions were used to choose, so the figures are development evidence and optimistic."
+    },
+    "largest": [
+     {
+      "observed": 84.833,
+      "prediction": 61.1902,
+      "residual": 23.6428,
+      "row_key": "synthetic-19-19",
+      "values": {
+       "cylinders": "6",
+       "displacement": "160",
+       "horsepower": "769",
+       "origin": "2",
+       "weight": "1599"
+      }
+     },
+     {
+      "observed": 62.118,
+      "prediction": 42.0093,
+      "residual": 20.1087,
+      "row_key": "synthetic-18-0",
+      "values": {
+       "cylinders": "4",
+       "displacement": "140",
+       "horsepower": "659.847",
+       "origin": "1",
+       "weight": "1508.526"
+      }
+     },
+     {
+      "observed": 36.973,
+      "prediction": 19.1736,
+      "residual": 17.7994,
+      "row_key": "synthetic-3-0",
+      "values": {
+       "cylinders": "4",
+       "displacement": "190",
+       "horsepower": "42.87",
+       "origin": "1",
+       "weight": "1501.421"
+      }
+     },
+     {
+      "observed": 55.501,
+      "prediction": 37.9346,
+      "residual": 17.5664,
+      "row_key": "synthetic-4-19",
+      "values": {
+       "cylinders": "6",
+       "displacement": "110",
+       "horsepower": "46.802",
+       "origin": "2",
+       "weight": "1591.895"
+      }
+     },
+     {
+      "observed": 58.11,
+      "prediction": 40.8336,
+      "residual": 17.2764,
+      "row_key": "synthetic-17-1",
+      "values": {
+       "cylinders": "8",
+       "displacement": "120",
+       "horsepower": "562.172",
+       "origin": "3",
+       "weight": "1512.789"
+      }
+     }
+    ],
+    "predicted": [
+     22.4654,
+     19.9789,
+     31.8624,
+     29.3525,
+     32.3434,
+     30.6506,
+     34.3895,
+     36.5513,
+     34.0277,
+     37.1085,
+     35.2993,
+     39.1245,
+     22.9255,
+     21.2451,
+     24.8977,
+     27.1541,
+     24.6541,
+     27.6906,
+     25.8937,
+     29.6329,
+     19.1998,
+     22.1387,
+     28.5734,
+     31.5566,
+     29.8361,
+     33.571,
+     35.7729,
+     33.2486,
+     36.3218,
+     34.593,
+     38.3277,
+     40.4813,
+     20.4303,
+     24.0792,
+     26.3759,
+     23.8749,
+     26.9039,
+     25.1874,
+     28.8359,
+     31.0842,
+     33.5282,
+     31.0418,
+     42.9251,
+     40.4155,
+     43.339,
+     41.7003,
+     45.5304,
+     47.6139,
+     45.0906,
+     48.1042,
+     46.349,
+     50.2653,
+     33.9211,
+     32.2946,
+     36.0386,
+     38.2169,
+     35.717,
+     38.6863,
+     36.9434,
+     40.7735,
+     31.0067,
+     33.8213,
+     40.3803,
+     43.2394,
+     41.703,
+     45.4623,
+     47.5641,
+     45.0555,
+     48.0046,
+     46.46,
+     50.2191,
+     52.2726,
+     32.2973,
+     35.9707,
+     38.1672,
+     35.6819,
+     38.5867,
+     37.0542,
+     40.7273,
+     42.8754,
+     35.5661,
+     33.8518,
+     44.9842,
+     43.2574,
+     47.1521,
+     49.189,
+     46.6956,
+     49.6369,
+     48.0145,
+     51.909,
+     53.8973,
+     51.3708,
+     37.6605,
+     39.7921,
+     37.322,
+     40.2188,
+     38.6087,
+     42.4172,
+     44.5003,
+     41.9972,
+     34.5958,
+     38.4372,
+     44.0014,
+     47.9288,
+     49.9883,
+     47.4752,
+     50.4025,
+     48.7585,
+     52.6637,
+     54.677,
+     52.1504,
+     55.1677,
+     40.5914,
+     38.1014,
+     40.9844,
+     39.3527,
+     43.1721,
+     45.2801,
+     42.7768,
+     45.7496,
+     38.1935,
+     40.3674,
+     47.6851,
+     49.7646,
+     47.266,
+     50.1296,
+     48.587,
+     52.4201,
+     54.4533,
+     51.9412,
+     54.7823,
+     53.3441,
+     37.8922,
+     40.7115,
+     39.1814,
+     42.9285,
+     45.0564,
+     42.5673,
+     45.3642,
+     43.9383,
+     41.8005,
+     39.3171,
+     51.1976,
+     48.6909,
+     51.683,
+     49.9496,
+     53.9161,
+     55.9059,
+     53.3894,
+     56.3359,
+     54.7065,
+     58.6728,
+     42.2651,
+     40.544,
+     44.4245,
+     46.5087,
+     44.0155,
+     46.9178,
+     45.3009,
+     49.1812,
+     39.8997,
+     42.8346,
+     49.2733,
+     52.2525,
+     50.6049,
+     54.4939,
+     56.4888,
+     53.972,
+     56.9052,
+     55.2536,
+     59.2289,
+     61.1775,
+     41.1993,
+     45.0021,
+     47.0916,
+     44.5981,
+     47.4873,
+     45.848,
+     49.7373,
+     51.7805,
+     42.2558,
+     40.8336,
+     51.6737,
+     50.2394,
+     54.0543,
+     56.0709,
+     53.5684,
+     56.4389,
+     54.8881,
+     58.7892,
+     60.7597,
+     58.267,
+     44.5625,
+     46.6738,
+     44.1947,
+     47.021,
+     45.4825,
+     49.2976,
+     51.3625,
+     48.8932,
+     42.0093,
+     45.8698,
+     51.415,
+     55.3616,
+     57.3169,
+     54.8063,
+     57.8063,
+     56.0637,
+     60.1183,
+     62.0253,
+     59.5047,
+     62.459,
+     47.9199,
+     45.4327,
+     48.3884,
+     46.6581,
+     50.6265,
+     52.6282,
+     50.1311,
+     53.0411,
+     46.2467,
+     48.3254,
+     55.7383,
+     57.7224,
+     55.2114,
+     58.0864,
+     56.5415,
+     60.4952,
+     62.4306,
+     59.9099,
+     62.8516,
+     61.1902,
+     45.8378,
+     48.6685,
+     47.1357,
+     51.0034,
+     53.0336,
+     50.5362,
+     53.4337,
+     51.7846,
+     20.4988,
+     18.8867,
+     29.9169,
+     28.2925,
+     31.9418,
+     34.1774,
+     31.6903,
+     34.5696,
+     33.0494,
+     36.6986,
+     38.8859,
+     36.3654,
+     22.4502,
+     24.7805,
+     22.3167,
+     25.1517,
+     23.6436,
+     27.2068,
+     29.4887,
+     26.9918,
+     19.1736,
+     22.882,
+     28.5792,
+     32.3736,
+     34.5547,
+     32.0394,
+     35.0518,
+     33.3363,
+     37.1087,
+     39.2434,
+     36.7145,
+     39.817,
+     25.1577,
+     22.6657,
+     25.6337,
+     23.9305,
+     27.6169,
+     29.8464,
+     27.3409,
+     30.3991,
+     22.7257,
+     25.0352,
+     32.2173,
+     34.4322,
+     31.9163,
+     34.9184,
+     33.1777,
+     36.9522,
+     39.1209,
+     36.5914,
+     39.5711,
+     37.9346,
+     22.5425,
+     25.5003,
+     23.7719,
+     27.4606,
+     29.724,
+     27.2178,
+     30.153,
+     28.5288,
+     24.3,
+     21.8217,
+     33.6972,
+     31.1955,
+     34.136,
+     32.4946,
+     36.1921,
+     38.4054,
+     35.894,
+     38.7887,
+     37.2517,
+     40.9488,
+     24.7179,
+     23.089,
+     26.7005,
+     29.0084,
+     26.5201,
+     29.3706,
+     27.846,
+     31.4572,
+     23.0913,
+     26.1169,
+     32.4651,
+     35.5348,
+     33.8102,
+     37.5532,
+     39.6833,
+     37.1636,
+     40.1877,
+     38.4589,
+     42.2882,
+     44.372,
+     24.4047,
+     28.0616,
+     30.2861,
+     27.7898,
+     30.7696,
+     29.0533,
+     32.7966,
+     34.975,
+     26.7001,
+     25.0785,
+     36.118,
+     34.4841,
+     38.2373,
+     40.3929,
+     37.873,
+     40.8832,
+     39.1328,
+     42.9723,
+     45.0816,
+     42.5715,
+     28.7455,
+     30.9957,
+     28.4992,
+     31.4653,
+     29.7272,
+     33.4807,
+     35.6847,
+     33.1977,
+     25.0367,
+     28.6328,
+     34.4424,
+     38.1246,
+     40.2988,
+     37.7933,
+     40.7395,
+     39.0911,
+     42.8813,
+     45.007,
+     42.492,
+     45.3922,
+     30.9016,
+     28.4197,
+     31.3216,
+     29.6855,
+     33.3897,
+     35.6099,
+     33.1182,
+     35.9743,
+     30.39,
+     32.5933,
+     39.8818,
+     41.9902,
+     39.4769,
+     42.4382,
+     40.8206,
+     44.6385,
+     46.6987,
+     44.1754,
+     47.2034,
+     45.4693,
+     30.1033,
+     33.0203,
+     31.4151,
+     35.1467,
+     37.3015,
+     34.8017,
+     37.7855,
+     36.0637
+    ],
+    "scatter": {
+     "n_rows": 400,
+     "n_shown": 150,
+     "points": [
+      {
+       "observed": 35.975,
+       "prediction": 18.8867
+      },
+      {
+       "observed": 36.028,
+       "prediction": 19.9789
+      },
+      {
+       "observed": 27.923,
+       "prediction": 20.4988
+      },
+      {
+       "observed": 25.859,
+       "prediction": 22.1387
+      },
+      {
+       "observed": 22.345,
+       "prediction": 22.4654
+      },
+      {
+       "observed": 31.048,
+       "prediction": 22.6657
+      },
+      {
+       "observed": 24.999,
+       "prediction": 22.9255
+      },
+      {
+       "observed": 33.425,
+       "prediction": 23.6436
+      },
+      {
+       "observed": 32.373,
+       "prediction": 23.8749
+      },
+      {
+       "observed": 20.67,
+       "prediction": 24.3
+      },
+      {
+       "observed": 23.886,
+       "prediction": 24.7179
+      },
+      {
+       "observed": 23.849,
+       "prediction": 24.8977
+      },
+      {
+       "observed": 37.47,
+       "prediction": 25.0785
+      },
+      {
+       "observed": 34.013,
+       "prediction": 25.1874
+      },
+      {
+       "observed": 23.707,
+       "prediction": 25.6337
+      },
+      {
+       "observed": 18.63,
+       "prediction": 26.3759
+      },
+      {
+       "observed": 24.468,
+       "prediction": 26.7005
+      },
+      {
+       "observed": 18.872,
+       "prediction": 27.1541
+      },
+      {
+       "observed": 31.863,
+       "prediction": 27.2178
+      },
+      {
+       "observed": 24.702,
+       "prediction": 27.6169
+      },
+      {
+       "observed": 35.274,
+       "prediction": 27.846
+      },
+      {
+       "observed": 35.733,
+       "prediction": 28.2925
+      },
+      {
+       "observed": 36.601,
+       "prediction": 28.5288
+      },
+      {
+       "observed": 26.749,
+       "prediction": 28.6328
+      },
+      {
+       "observed": 23.758,
+       "prediction": 28.8359
+      },
+      {
+       "observed": 36.368,
+       "prediction": 29.3525
+      },
+      {
+       "observed": 26.209,
+       "prediction": 29.6329
+      },
+      {
+       "observed": 17.932,
+       "prediction": 29.724
+      },
+      {
+       "observed": 15.931,
+       "prediction": 29.8464
+      },
+      {
+       "observed": 24.842,
+       "prediction": 30.153
+      },
+      {
+       "observed": 28.844,
+       "prediction": 30.39
+      },
+      {
+       "observed": 24.909,
+       "prediction": 30.7696
+      },
+      {
+       "observed": 41.578,
+       "prediction": 31.0067
+      },
+      {
+       "observed": 18.066,
+       "prediction": 31.0842
+      },
+      {
+       "observed": 40.395,
+       "prediction": 31.4151
+      },
+      {
+       "observed": 25.603,
+       "prediction": 31.5566
+      },
+      {
+       "observed": 22.754,
+       "prediction": 31.8624
+      },
+      {
+       "observed": 39.94,
+       "prediction": 32.0394
+      },
+      {
+       "observed": 40.361,
+       "prediction": 32.2973
+      },
+      {
+       "observed": 26.782,
+       "prediction": 32.3736
+      },
+      {
+       "observed": 24.366,
+       "prediction": 32.5933
+      },
+      {
+       "observed": 48.706,
+       "prediction": 33.0494
+      },
+      {
+       "observed": 41.627,
+       "prediction": 33.1777
+      },
+      {
+       "observed": 44.392,
+       "prediction": 33.3363
+      },
+      {
+       "observed": 25.665,
+       "prediction": 33.5282
+      },
+      {
+       "observed": 39.237,
+       "prediction": 33.8102
+      },
+      {
+       "observed": 45.333,
+       "prediction": 33.8518
+      },
+      {
+       "observed": 28.902,
+       "prediction": 34.136
+      },
+      {
+       "observed": 21.379,
+       "prediction": 34.4322
+      },
+      {
+       "observed": 38.883,
+       "prediction": 34.4841
+      },
+      {
+       "observed": 49.63,
+       "prediction": 34.593
+      },
+      {
+       "observed": 30.898,
+       "prediction": 34.9184
+      },
+      {
+       "observed": 32.348,
+       "prediction": 35.0518
+      },
+      {
+       "observed": 29.278,
+       "prediction": 35.5348
+      },
+      {
+       "observed": 39.025,
+       "prediction": 35.6819
+      },
+      {
+       "observed": 38.788,
+       "prediction": 35.717
+      },
+      {
+       "observed": 30.515,
+       "prediction": 35.9707
+      },
+      {
+       "observed": 40.354,
+       "prediction": 36.0637
+      },
+      {
+       "observed": 30.577,
+       "prediction": 36.1921
+      },
+      {
+       "observed": 29.291,
+       "prediction": 36.5513
+      },
+      {
+       "observed": 49.585,
+       "prediction": 36.7145
+      },
+      {
+       "observed": 35.806,
+       "prediction": 36.9522
+      },
+      {
+       "observed": 35.473,
+       "prediction": 37.1087
+      },
+      {
+       "observed": 24.022,
+       "prediction": 37.3015
+      },
+      {
+       "observed": 29.908,
+       "prediction": 37.5532
+      },
+      {
+       "observed": 40.047,
+       "prediction": 37.7933
+      },
+      {
+       "observed": 55.501,
+       "prediction": 37.9346
+      },
+      {
+       "observed": 27.753,
+       "prediction": 38.1246
+      },
+      {
+       "observed": 22.371,
+       "prediction": 38.2169
+      },
+      {
+       "observed": 29.65,
+       "prediction": 38.4054
+      },
+      {
+       "observed": 51.302,
+       "prediction": 38.4589
+      },
+      {
+       "observed": 28.191,
+       "prediction": 38.6863
+      },
+      {
+       "observed": 47.83,
+       "prediction": 39.0911
+      },
+      {
+       "observed": 44.811,
+       "prediction": 39.1245
+      },
+      {
+       "observed": 33.219,
+       "prediction": 39.2434
+      },
+      {
+       "observed": 40.434,
+       "prediction": 39.4769
+      },
+      {
+       "observed": 27.277,
+       "prediction": 39.7921
+      },
+      {
+       "observed": 29.755,
+       "prediction": 39.8818
+      },
+      {
+       "observed": 32.538,
+       "prediction": 40.2188
+      },
+      {
+       "observed": 42.582,
+       "prediction": 40.3803
+      },
+      {
+       "observed": 40.648,
+       "prediction": 40.4155
+      },
+      {
+       "observed": 29.846,
+       "prediction": 40.5914
+      },
+      {
+       "observed": 35.326,
+       "prediction": 40.7395
+      },
+      {
+       "observed": 45.723,
+       "prediction": 40.8206
+      },
+      {
+       "observed": 44.042,
+       "prediction": 40.9488
+      },
+      {
+       "observed": 46.673,
+       "prediction": 41.7003
+      },
+      {
+       "observed": 37.896,
+       "prediction": 41.8005
+      },
+      {
+       "observed": 62.118,
+       "prediction": 42.0093
+      },
+      {
+       "observed": 41.556,
+       "prediction": 42.2882
+      },
+      {
+       "observed": 32.205,
+       "prediction": 42.4382
+      },
+      {
+       "observed": 55.613,
+       "prediction": 42.5715
+      },
+      {
+       "observed": 27.997,
+       "prediction": 42.8754
+      },
+      {
+       "observed": 27.389,
+       "prediction": 42.9251
+      },
+      {
+       "observed": 32.754,
+       "prediction": 43.1721
+      },
+      {
+       "observed": 34.306,
+       "prediction": 43.339
+      },
+      {
+       "observed": 47.791,
+       "prediction": 44.0014
+      },
+      {
+       "observed": 53.242,
+       "prediction": 44.1947
+      },
+      {
+       "observed": 29.524,
+       "prediction": 44.5003
+      },
+      {
+       "observed": 47.75,
+       "prediction": 44.5981
+      },
+      {
+       "observed": 41.395,
+       "prediction": 45.0021
+      },
+      {
+       "observed": 32.117,
+       "prediction": 45.0564
+      },
+      {
+       "observed": 47.71,
+       "prediction": 45.0906
+      },
+      {
+       "observed": 39.015,
+       "prediction": 45.3642
+      },
+      {
+       "observed": 36.264,
+       "prediction": 45.4623
+      },
+      {
+       "observed": 54.917,
+       "prediction": 45.4825
+      },
+      {
+       "observed": 62.838,
+       "prediction": 45.8378
+      },
+      {
+       "observed": 53.295,
+       "prediction": 46.2467
+      },
+      {
+       "observed": 33.421,
+       "prediction": 46.5087
+      },
+      {
+       "observed": 39.877,
+       "prediction": 46.6738
+      },
+      {
+       "observed": 39.892,
+       "prediction": 46.9178
+      },
+      {
+       "observed": 60.967,
+       "prediction": 47.1357
+      },
+      {
+       "observed": 45.629,
+       "prediction": 47.2034
+      },
+      {
+       "observed": 42.956,
+       "prediction": 47.4873
+      },
+      {
+       "observed": 38.383,
+       "prediction": 47.6851
+      },
+      {
+       "observed": 35.996,
+       "prediction": 47.9288
+      },
+      {
+       "observed": 45.474,
+       "prediction": 48.1042
+      },
+      {
+       "observed": 54.607,
+       "prediction": 48.587
+      },
+      {
+       "observed": 51.265,
+       "prediction": 48.6909
+      },
+      {
+       "observed": 39.635,
+       "prediction": 49.1812
+      },
+      {
+       "observed": 43.036,
+       "prediction": 49.2976
+      },
+      {
+       "observed": 40.381,
+       "prediction": 49.7373
+      },
+      {
+       "observed": 33.04,
+       "prediction": 49.9883
+      },
+      {
+       "observed": 47.7,
+       "prediction": 50.2191
+      },
+      {
+       "observed": 48.572,
+       "prediction": 50.2653
+      },
+      {
+       "observed": 57.547,
+       "prediction": 50.6049
+      },
+      {
+       "observed": 38.11,
+       "prediction": 51.1976
+      },
+      {
+       "observed": 62.311,
+       "prediction": 51.3708
+      },
+      {
+       "observed": 45.773,
+       "prediction": 51.683
+      },
+      {
+       "observed": 46.48,
+       "prediction": 51.909
+      },
+      {
+       "observed": 59.879,
+       "prediction": 52.1504
+      },
+      {
+       "observed": 44.79,
+       "prediction": 52.4201
+      },
+      {
+       "observed": 44.325,
+       "prediction": 53.0336
+      },
+      {
+       "observed": 67.01,
+       "prediction": 53.3441
+      },
+      {
+       "observed": 62.972,
+       "prediction": 53.5684
+      },
+      {
+       "observed": 59.681,
+       "prediction": 53.972
+      },
+      {
+       "observed": 49.35,
+       "prediction": 54.4939
+      },
+      {
+       "observed": 67.95,
+       "prediction": 54.7065
+      },
+      {
+       "observed": 69.411,
+       "prediction": 54.8881
+      },
+      {
+       "observed": 68.636,
+       "prediction": 55.2536
+      },
+      {
+       "observed": 51.841,
+       "prediction": 55.7383
+      },
+      {
+       "observed": 45.817,
+       "prediction": 56.0709
+      },
+      {
+       "observed": 45.034,
+       "prediction": 56.4888
+      },
+      {
+       "observed": 54.298,
+       "prediction": 56.9052
+      },
+      {
+       "observed": 56.863,
+       "prediction": 57.8063
+      },
+      {
+       "observed": 59.375,
+       "prediction": 58.6728
+      },
+      {
+       "observed": 58.822,
+       "prediction": 59.2289
+      },
+      {
+       "observed": 59.408,
+       "prediction": 60.1183
+      },
+      {
+       "observed": 58.443,
+       "prediction": 61.1775
+      },
+      {
+       "observed": 58.227,
+       "prediction": 62.0253
+      },
+      {
+       "observed": 70.035,
+       "prediction": 62.8516
+      }
+     ],
+     "sampling": "150 rows evenly spaced in prediction order"
+    }
+   },
+   {
+    "by_feature": [
+     {
+      "binned": false,
+      "binning": null,
+      "column": "origin",
+      "groups": [
+       {
+        "mae": 7.3428,
+        "mean_residual": -0.00220201,
+        "n": 140,
+        "small_cell": false,
+        "value": "1"
+       },
+       {
+        "mae": 7.45343,
+        "mean_residual": 0.0168313,
+        "n": 140,
+        "small_cell": false,
+        "value": "2"
+       },
+       {
+        "mae": 7.16727,
+        "mean_residual": -0.0170675,
+        "n": 120,
+        "small_cell": false,
+        "value": "3"
+       }
+      ]
+     },
+     {
+      "binned": false,
+      "binning": null,
+      "column": "cylinders",
+      "groups": [
+       {
+        "mae": 7.3428,
+        "mean_residual": -0.00220201,
+        "n": 140,
+        "small_cell": false,
+        "value": "4"
+       },
+       {
+        "mae": 7.45343,
+        "mean_residual": 0.0168313,
+        "n": 140,
+        "small_cell": false,
+        "value": "6"
+       },
+       {
+        "mae": 7.16727,
+        "mean_residual": -0.0170675,
+        "n": 120,
+        "small_cell": false,
+        "value": "8"
+       }
+      ]
+     },
+     {
+      "binned": true,
+      "binning": "5 quantile bins of the rows shown",
+      "column": "displacement",
+      "groups": [
+       {
+        "mae": 7.38863,
+        "mean_residual": -0.0233757,
+        "n": 80,
+        "small_cell": false,
+        "value": "(99.999, 118.0]"
+       },
+       {
+        "mae": 7.20179,
+        "mean_residual": 0.0130286,
+        "n": 80,
+        "small_cell": false,
+        "value": "(118.0, 136.0]"
+       },
+       {
+        "mae": 7.38867,
+        "mean_residual": 0.0613503,
+        "n": 80,
+        "small_cell": false,
+        "value": "(136.0, 154.0]"
+       },
+       {
+        "mae": 7.37916,
+        "mean_residual": -0.0779136,
+        "n": 80,
+        "small_cell": false,
+        "value": "(154.0, 172.0]"
+       },
+       {
+        "mae": 7.28605,
+        "mean_residual": 0.0269103,
+        "n": 80,
+        "small_cell": false,
+        "value": "(172.0, 190.0]"
+       }
+      ]
+     },
+     {
+      "binned": true,
+      "binning": "5 quantile bins of the rows shown",
+      "column": "horsepower",
+      "groups": [
+       {
+        "mae": 7.21993,
+        "mean_residual": 2.30916,
+        "n": 80,
+        "small_cell": false,
+        "value": "(39.999, 46.016]"
+       },
+       {
+        "mae": 7.25685,
+        "mean_residual": -0.445521,
+        "n": 80,
+        "small_cell": false,
+        "value": "(46.016, 87.232]"
+       },
+       {
+        "mae": 7.54581,
+        "mean_residual": -2.72289,
+        "n": 80,
+        "small_cell": false,
+        "value": "(87.232, 198.342]"
+       },
+       {
+        "mae": 7.22432,
+        "mean_residual": -2.12114,
+        "n": 80,
+        "small_cell": false,
+        "value": "(198.342, 414.034]"
+       },
+       {
+        "mae": 7.3974,
+        "mean_residual": 2.9804,
+        "n": 80,
+        "small_cell": false,
+        "value": "(414.034, 769.0]"
+       }
+      ]
+     },
+     {
+      "binned": true,
+      "binning": "5 quantile bins of the rows shown",
+      "column": "weight",
+      "groups": [
+       {
+        "mae": 7.29994,
+        "mean_residual": 3.29804,
+        "n": 80,
+        "small_cell": false,
+        "value": "(1499.999, 1521.221]"
+       },
+       {
+        "mae": 7.33363,
+        "mean_residual": -1.77311,
+        "n": 80,
+        "small_cell": false,
+        "value": "(1521.221, 1540.073]"
+       },
+       {
+        "mae": 7.61176,
+        "mean_residual": -3.5181,
+        "n": 80,
+        "small_cell": false,
+        "value": "(1540.073, 1558.927]"
+       },
+       {
+        "mae": 7.25878,
+        "mean_residual": -1.64069,
+        "n": 80,
+        "small_cell": false,
+        "value": "(1558.927, 1577.779]"
+       },
+       {
+        "mae": 7.1402,
+        "mean_residual": 3.63386,
+        "n": 80,
+        "small_cell": false,
+        "value": "(1577.779, 1599.0]"
+       }
+      ]
+     }
+    ],
+    "comparison": {
+     "difference": {
+      "high": -2.64919,
+      "low": -4.17705,
+      "point": -3.40177
+     },
+     "id": "UUID",
+     "level": 0.95,
+     "mae": {
+      "high": 7.7716,
+      "low": 6.88453,
+      "point": 7.32886
+     },
+     "replicates": 2000
+    },
+    "configuration": "ridge_nested_cv",
+    "draft": null,
+    "largest": [
+     {
+      "observed": 84.833,
+      "prediction": 61.1244,
+      "residual": 23.7086,
+      "row_key": "synthetic-19-19",
+      "values": {
+       "cylinders": "6",
+       "displacement": "160",
+       "horsepower": "769",
+       "origin": "2",
+       "weight": "1599"
+      }
+     },
+     {
+      "observed": 62.118,
+      "prediction": 41.9948,
+      "residual": 20.1232,
+      "row_key": "synthetic-18-0",
+      "values": {
+       "cylinders": "4",
+       "displacement": "140",
+       "horsepower": "659.847",
+       "origin": "1",
+       "weight": "1508.526"
+      }
+     },
+     {
+      "observed": 36.973,
+      "prediction": 19.2262,
+      "residual": 17.7468,
+      "row_key": "synthetic-3-0",
+      "values": {
+       "cylinders": "4",
+       "displacement": "190",
+       "horsepower": "42.87",
+       "origin": "1",
+       "weight": "1501.421"
+      }
+     },
+     {
+      "observed": 55.501,
+      "prediction": 37.9362,
+      "residual": 17.5648,
+      "row_key": "synthetic-4-19",
+      "values": {
+       "cylinders": "6",
+       "displacement": "110",
+       "horsepower": "46.802",
+       "origin": "2",
+       "weight": "1591.895"
+      }
+     },
+     {
+      "observed": 58.11,
+      "prediction": 40.8234,
+      "residual": 17.2866,
+      "row_key": "synthetic-17-1",
+      "values": {
+       "cylinders": "8",
+       "displacement": "120",
+       "horsepower": "562.172",
+       "origin": "3",
+       "weight": "1512.789"
+      }
+     }
+    ],
+    "predicted": [
+     23.0043,
+     20.0311,
+     32.154,
+     29.3792,
+     32.5716,
+     30.6719,
+     34.573,
+     36.7111,
+     34.0415,
+     37.2149,
+     35.3084,
+     39.1874,
+     23.4045,
+     21.2917,
+     25.3265,
+     27.5612,
+     24.6933,
+     28.0478,
+     25.9282,
+     29.9411,
+     19.2547,
+     22.6459,
+     28.6029,
+     31.813,
+     29.8602,
+     33.7828,
+     35.9518,
+     33.2651,
+     36.4563,
+     34.6038,
+     38.4146,
+     40.5447,
+     20.4798,
+     24.5363,
+     26.8021,
+     23.917,
+     27.2892,
+     25.2237,
+     29.1682,
+     31.3949,
+     33.7554,
+     31.0624,
+     42.9051,
+     40.4106,
+     43.2594,
+     41.6899,
+     45.4066,
+     47.462,
+     45.0728,
+     47.9027,
+     46.3264,
+     50.021,
+     34.0923,
+     32.3095,
+     36.1601,
+     38.3123,
+     35.7246,
+     38.7356,
+     36.9462,
+     40.7745,
+     31.0268,
+     34.0002,
+     40.375,
+     43.1675,
+     41.6928,
+     45.3398,
+     47.4099,
+     45.0372,
+     47.8108,
+     46.4364,
+     49.9718,
+     52.0028,
+     32.3124,
+     36.0935,
+     38.2602,
+     35.689,
+     38.6437,
+     37.056,
+     40.7254,
+     42.8529,
+     35.6855,
+     33.8616,
+     44.8528,
+     43.2418,
+     46.9729,
+     48.9796,
+     46.6722,
+     49.3767,
+     47.9857,
+     51.6049,
+     53.5723,
+     51.3344,
+     37.7266,
+     39.8299,
+     37.3241,
+     40.2094,
+     38.6053,
+     42.3585,
+     44.4226,
+     41.9863,
+     34.6039,
+     38.4827,
+     43.9841,
+     47.729,
+     49.7697,
+     47.45,
+     50.126,
+     48.728,
+     52.3434,
+     54.3267,
+     52.1122,
+     54.7693,
+     40.62,
+     38.1016,
+     40.9587,
+     39.3476,
+     43.0971,
+     45.177,
+     42.7641,
+     45.602,
+     38.2453,
+     40.3986,
+     47.4916,
+     49.5485,
+     47.2408,
+     49.8657,
+     48.5571,
+     52.106,
+     54.1055,
+     51.9031,
+     54.3895,
+     53.301,
+     37.8925,
+     40.6984,
+     39.1769,
+     42.8597,
+     44.9558,
+     42.5547,
+     45.2222,
+     43.9206,
+     41.7819,
+     39.3124,
+     50.9318,
+     48.6607,
+     51.3651,
+     49.915,
+     53.5508,
+     55.5246,
+     53.3467,
+     55.8892,
+     54.6586,
+     58.1827,
+     42.198,
+     40.5348,
+     44.3046,
+     46.3747,
+     43.9983,
+     46.7218,
+     45.2784,
+     48.9364,
+     39.8938,
+     42.7567,
+     49.2419,
+     51.9239,
+     50.568,
+     54.1137,
+     56.0877,
+     53.928,
+     56.4477,
+     55.2046,
+     58.7281,
+     60.6446,
+     41.1878,
+     44.8672,
+     46.9378,
+     44.5797,
+     47.2806,
+     45.8244,
+     49.4818,
+     51.4949,
+     42.1891,
+     40.8234,
+     51.3563,
+     50.2037,
+     53.6859,
+     55.678,
+     53.5251,
+     55.9996,
+     54.8403,
+     58.3003,
+     60.2349,
+     58.2112,
+     44.4394,
+     46.5281,
+     44.1769,
+     46.8324,
+     45.4601,
+     49.054,
+     51.085,
+     48.8628,
+     41.9948,
+     45.7009,
+     51.3752,
+     54.9473,
+     56.8795,
+     54.7586,
+     57.3183,
+     56.0117,
+     59.5792,
+     61.4724,
+     59.4445,
+     61.8422,
+     47.7298,
+     45.4104,
+     48.1512,
+     46.6315,
+     50.3327,
+     52.3226,
+     50.0963,
+     52.675,
+     46.0722,
+     48.1206,
+     55.3184,
+     57.2703,
+     55.163,
+     57.5859,
+     56.4878,
+     59.9505,
+     61.863,
+     59.8489,
+     62.2292,
+     61.1244,
+     45.8148,
+     48.4188,
+     47.1074,
+     50.704,
+     52.7133,
+     50.5007,
+     53.0621,
+     51.7442,
+     21.0577,
+     18.9408,
+     30.2251,
+     28.3212,
+     32.1992,
+     34.3981,
+     31.7113,
+     34.7489,
+     33.0649,
+     36.8312,
+     38.991,
+     36.3735,
+     22.9529,
+     25.2484,
+     22.3631,
+     25.5818,
+     23.6845,
+     27.5848,
+     29.8411,
+     27.0254,
+     19.2262,
+     23.36,
+     28.6064,
+     32.6063,
+     34.7726,
+     32.0586,
+     35.2078,
+     33.3502,
+     37.2209,
+     39.3295,
+     36.7208,
+     39.8511,
+     25.6229,
+     22.7104,
+     26.0405,
+     23.9698,
+     27.9744,
+     30.1798,
+     27.3727,
+     30.684,
+     23.2133,
+     25.5008,
+     32.4595,
+     34.6505,
+     31.9363,
+     35.0839,
+     33.1926,
+     37.0739,
+     39.2074,
+     36.5986,
+     39.6077,
+     37.9362,
+     22.588,
+     25.9166,
+     23.8122,
+     27.8277,
+     30.0577,
+     27.2504,
+     30.4404,
+     28.5558,
+     24.7827,
+     21.8688,
+     33.9326,
+     31.2171,
+     34.3287,
+     32.5117,
+     36.3348,
+     38.5253,
+     35.9031,
+     38.8526,
+     37.2555,
+     40.9667,
+     25.1614,
+     23.1315,
+     27.0885,
+     29.3756,
+     26.5547,
+     29.6852,
+     27.8751,
+     31.7204,
+     23.1339,
+     26.5108,
+     32.4823,
+     35.6779,
+     33.8219,
+     37.6448,
+     39.7579,
+     37.1682,
+     40.202,
+     38.4584,
+     42.2592,
+     44.3148,
+     24.4417,
+     28.3986,
+     30.608,
+     27.8198,
+     31.0347,
+     29.0782,
+     33.013,
+     35.1651,
+     27.0728,
+     25.114,
+     36.2399,
+     34.4942,
+     38.3146,
+     40.4441,
+     37.876,
+     40.8832,
+     39.1308,
+     42.929,
+     45.0011,
+     42.5619,
+     29.0682,
+     31.2942,
+     28.5276,
+     31.7161,
+     29.7506,
+     33.6828,
+     35.8514,
+     33.2136,
+     25.0725,
+     28.958,
+     34.4529,
+     38.2045,
+     40.3489,
+     37.796,
+     40.7484,
+     39.0894,
+     42.8363,
+     44.9416,
+     42.4821,
+     45.2722,
+     31.199,
+     28.4478,
+     31.5812,
+     29.7092,
+     33.5901,
+     35.7917,
+     33.1337,
+     36.1051,
+     30.6566,
+     32.8335,
+     39.9031,
+     41.9832,
+     39.4738,
+     42.3789,
+     40.8123,
+     44.5349,
+     46.5761,
+     44.1597,
+     47.0221,
+     45.4489,
+     30.1257,
+     33.2117,
+     31.4321,
+     35.2885,
+     37.4262,
+     34.8116,
+     37.855,
+     36.0687
+    ],
+    "scatter": {
+     "n_rows": 400,
+     "n_shown": 150,
+     "points": [
+      {
+       "observed": 35.975,
+       "prediction": 18.9408
+      },
+      {
+       "observed": 36.028,
+       "prediction": 20.0311
+      },
+      {
+       "observed": 27.923,
+       "prediction": 21.0577
+      },
+      {
+       "observed": 30.949,
+       "prediction": 22.3631
+      },
+      {
+       "observed": 31.048,
+       "prediction": 22.7104
+      },
+      {
+       "observed": 22.345,
+       "prediction": 23.0043
+      },
+      {
+       "observed": 28.061,
+       "prediction": 23.2133
+      },
+      {
+       "observed": 33.425,
+       "prediction": 23.6845
+      },
+      {
+       "observed": 32.373,
+       "prediction": 23.917
+      },
+      {
+       "observed": 22.573,
+       "prediction": 24.5363
+      },
+      {
+       "observed": 40.567,
+       "prediction": 25.0725
+      },
+      {
+       "observed": 23.886,
+       "prediction": 25.1614
+      },
+      {
+       "observed": 23.849,
+       "prediction": 25.3265
+      },
+      {
+       "observed": 19.849,
+       "prediction": 25.6229
+      },
+      {
+       "observed": 35.913,
+       "prediction": 25.9282
+      },
+      {
+       "observed": 30.586,
+       "prediction": 26.5547
+      },
+      {
+       "observed": 28.406,
+       "prediction": 27.0728
+      },
+      {
+       "observed": 24.936,
+       "prediction": 27.2892
+      },
+      {
+       "observed": 18.872,
+       "prediction": 27.5612
+      },
+      {
+       "observed": 23.259,
+       "prediction": 27.8277
+      },
+      {
+       "observed": 25.215,
+       "prediction": 28.0478
+      },
+      {
+       "observed": 23.441,
+       "prediction": 28.3986
+      },
+      {
+       "observed": 36.601,
+       "prediction": 28.5558
+      },
+      {
+       "observed": 26.749,
+       "prediction": 28.958
+      },
+      {
+       "observed": 35.282,
+       "prediction": 29.0782
+      },
+      {
+       "observed": 36.368,
+       "prediction": 29.3792
+      },
+      {
+       "observed": 35.952,
+       "prediction": 29.7506
+      },
+      {
+       "observed": 38.177,
+       "prediction": 29.8602
+      },
+      {
+       "observed": 37.134,
+       "prediction": 30.1257
+      },
+      {
+       "observed": 24.842,
+       "prediction": 30.4404
+      },
+      {
+       "observed": 28.844,
+       "prediction": 30.6566
+      },
+      {
+       "observed": 41.578,
+       "prediction": 31.0268
+      },
+      {
+       "observed": 21.906,
+       "prediction": 31.199
+      },
+      {
+       "observed": 19.543,
+       "prediction": 31.2942
+      },
+      {
+       "observed": 25.765,
+       "prediction": 31.5812
+      },
+      {
+       "observed": 25.575,
+       "prediction": 31.7204
+      },
+      {
+       "observed": 38.688,
+       "prediction": 31.9363
+      },
+      {
+       "observed": 29.925,
+       "prediction": 32.1992
+      },
+      {
+       "observed": 24.932,
+       "prediction": 32.4595
+      },
+      {
+       "observed": 41.022,
+       "prediction": 32.5117
+      },
+      {
+       "observed": 24.366,
+       "prediction": 32.8335
+      },
+      {
+       "observed": 35.38,
+       "prediction": 33.1337
+      },
+      {
+       "observed": 27.721,
+       "prediction": 33.2117
+      },
+      {
+       "observed": 44.392,
+       "prediction": 33.3502
+      },
+      {
+       "observed": 25.665,
+       "prediction": 33.7554
+      },
+      {
+       "observed": 45.333,
+       "prediction": 33.8616
+      },
+      {
+       "observed": 34.526,
+       "prediction": 34.0002
+      },
+      {
+       "observed": 28.902,
+       "prediction": 34.3287
+      },
+      {
+       "observed": 38.883,
+       "prediction": 34.4942
+      },
+      {
+       "observed": 49.63,
+       "prediction": 34.6038
+      },
+      {
+       "observed": 33.832,
+       "prediction": 34.7489
+      },
+      {
+       "observed": 30.898,
+       "prediction": 35.0839
+      },
+      {
+       "observed": 32.348,
+       "prediction": 35.2078
+      },
+      {
+       "observed": 29.278,
+       "prediction": 35.6779
+      },
+      {
+       "observed": 38.788,
+       "prediction": 35.7246
+      },
+      {
+       "observed": 20.89,
+       "prediction": 35.8514
+      },
+      {
+       "observed": 40.354,
+       "prediction": 36.0687
+      },
+      {
+       "observed": 29.486,
+       "prediction": 36.1601
+      },
+      {
+       "observed": 30.577,
+       "prediction": 36.3348
+      },
+      {
+       "observed": 46.505,
+       "prediction": 36.5986
+      },
+      {
+       "observed": 36.383,
+       "prediction": 36.8312
+      },
+      {
+       "observed": 40.819,
+       "prediction": 37.056
+      },
+      {
+       "observed": 38.632,
+       "prediction": 37.2149
+      },
+      {
+       "observed": 41.027,
+       "prediction": 37.3241
+      },
+      {
+       "observed": 29.908,
+       "prediction": 37.6448
+      },
+      {
+       "observed": 26.005,
+       "prediction": 37.855
+      },
+      {
+       "observed": 55.501,
+       "prediction": 37.9362
+      },
+      {
+       "observed": 27.753,
+       "prediction": 38.2045
+      },
+      {
+       "observed": 22.371,
+       "prediction": 38.3123
+      },
+      {
+       "observed": 51.302,
+       "prediction": 38.4584
+      },
+      {
+       "observed": 29.65,
+       "prediction": 38.5253
+      },
+      {
+       "observed": 28.191,
+       "prediction": 38.7356
+      },
+      {
+       "observed": 47.83,
+       "prediction": 39.0894
+      },
+      {
+       "observed": 45.511,
+       "prediction": 39.1769
+      },
+      {
+       "observed": 50.166,
+       "prediction": 39.3124
+      },
+      {
+       "observed": 40.434,
+       "prediction": 39.4738
+      },
+      {
+       "observed": 27.277,
+       "prediction": 39.8299
+      },
+      {
+       "observed": 53.333,
+       "prediction": 39.8938
+      },
+      {
+       "observed": 32.538,
+       "prediction": 40.2094
+      },
+      {
+       "observed": 32.875,
+       "prediction": 40.3986
+      },
+      {
+       "observed": 27.149,
+       "prediction": 40.4441
+      },
+      {
+       "observed": 29.846,
+       "prediction": 40.62
+      },
+      {
+       "observed": 35.326,
+       "prediction": 40.7484
+      },
+      {
+       "observed": 45.723,
+       "prediction": 40.8123
+      },
+      {
+       "observed": 35.181,
+       "prediction": 40.9587
+      },
+      {
+       "observed": 46.673,
+       "prediction": 41.6899
+      },
+      {
+       "observed": 37.896,
+       "prediction": 41.7819
+      },
+      {
+       "observed": 62.118,
+       "prediction": 41.9948
+      },
+      {
+       "observed": 41.556,
+       "prediction": 42.2592
+      },
+      {
+       "observed": 32.205,
+       "prediction": 42.3789
+      },
+      {
+       "observed": 55.613,
+       "prediction": 42.5619
+      },
+      {
+       "observed": 38.535,
+       "prediction": 42.8363
+      },
+      {
+       "observed": 36.9,
+       "prediction": 42.8597
+      },
+      {
+       "observed": 32.754,
+       "prediction": 43.0971
+      },
+      {
+       "observed": 34.306,
+       "prediction": 43.2594
+      },
+      {
+       "observed": 47.791,
+       "prediction": 43.9841
+      },
+      {
+       "observed": 53.242,
+       "prediction": 44.1769
+      },
+      {
+       "observed": 29.524,
+       "prediction": 44.4226
+      },
+      {
+       "observed": 36.188,
+       "prediction": 44.5349
+      },
+      {
+       "observed": 41.395,
+       "prediction": 44.8672
+      },
+      {
+       "observed": 37.056,
+       "prediction": 45.0011
+      },
+      {
+       "observed": 47.71,
+       "prediction": 45.0728
+      },
+      {
+       "observed": 48.2,
+       "prediction": 45.2722
+      },
+      {
+       "observed": 35.939,
+       "prediction": 45.4066
+      },
+      {
+       "observed": 59.314,
+       "prediction": 45.4489
+      },
+      {
+       "observed": 50.264,
+       "prediction": 45.7009
+      },
+      {
+       "observed": 53.295,
+       "prediction": 46.0722
+      },
+      {
+       "observed": 56.545,
+       "prediction": 46.4364
+      },
+      {
+       "observed": 34.494,
+       "prediction": 46.5761
+      },
+      {
+       "observed": 39.892,
+       "prediction": 46.7218
+      },
+      {
+       "observed": 36.274,
+       "prediction": 46.9729
+      },
+      {
+       "observed": 60.967,
+       "prediction": 47.1074
+      },
+      {
+       "observed": 32.043,
+       "prediction": 47.4099
+      },
+      {
+       "observed": 38.383,
+       "prediction": 47.4916
+      },
+      {
+       "observed": 44.307,
+       "prediction": 47.7298
+      },
+      {
+       "observed": 54.842,
+       "prediction": 47.9857
+      },
+      {
+       "observed": 54.722,
+       "prediction": 48.4188
+      },
+      {
+       "observed": 51.265,
+       "prediction": 48.6607
+      },
+      {
+       "observed": 39.635,
+       "prediction": 48.9364
+      },
+      {
+       "observed": 52.61,
+       "prediction": 49.2419
+      },
+      {
+       "observed": 40.381,
+       "prediction": 49.4818
+      },
+      {
+       "observed": 44.737,
+       "prediction": 49.8657
+      },
+      {
+       "observed": 48.572,
+       "prediction": 50.021
+      },
+      {
+       "observed": 41.425,
+       "prediction": 50.126
+      },
+      {
+       "observed": 60.436,
+       "prediction": 50.5007
+      },
+      {
+       "observed": 38.11,
+       "prediction": 50.9318
+      },
+      {
+       "observed": 62.311,
+       "prediction": 51.3344
+      },
+      {
+       "observed": 59.51,
+       "prediction": 51.3752
+      },
+      {
+       "observed": 62.53,
+       "prediction": 51.7442
+      },
+      {
+       "observed": 46.379,
+       "prediction": 51.9239
+      },
+      {
+       "observed": 59.879,
+       "prediction": 52.1122
+      },
+      {
+       "observed": 51.338,
+       "prediction": 52.675
+      },
+      {
+       "observed": 53.111,
+       "prediction": 53.0621
+      },
+      {
+       "observed": 62.972,
+       "prediction": 53.5251
+      },
+      {
+       "observed": 49.793,
+       "prediction": 53.6859
+      },
+      {
+       "observed": 49.35,
+       "prediction": 54.1137
+      },
+      {
+       "observed": 54.793,
+       "prediction": 54.3895
+      },
+      {
+       "observed": 55.756,
+       "prediction": 54.7693
+      },
+      {
+       "observed": 65.423,
+       "prediction": 55.163
+      },
+      {
+       "observed": 51.841,
+       "prediction": 55.3184
+      },
+      {
+       "observed": 54.338,
+       "prediction": 55.8892
+      },
+      {
+       "observed": 45.034,
+       "prediction": 56.0877
+      },
+      {
+       "observed": 70.399,
+       "prediction": 56.4878
+      },
+      {
+       "observed": 56.863,
+       "prediction": 57.3183
+      },
+      {
+       "observed": 74.751,
+       "prediction": 58.2112
+      },
+      {
+       "observed": 58.822,
+       "prediction": 58.7281
+      },
+      {
+       "observed": 75.288,
+       "prediction": 59.8489
+      },
+      {
+       "observed": 58.443,
+       "prediction": 60.6446
+      },
+      {
+       "observed": 58.227,
+       "prediction": 61.4724
+      },
+      {
+       "observed": 70.035,
+       "prediction": 62.2292
+      }
+     ],
+     "sampling": "150 rows evenly spaced in prediction order"
+    }
+   },
+   {
+    "by_feature": [
+     {
+      "binned": false,
+      "binning": null,
+      "column": "origin",
+      "groups": [
+       {
+        "mae": 7.00616,
+        "mean_residual": -0.124855,
+        "n": 140,
+        "small_cell": false,
+        "value": "1"
+       },
+       {
+        "mae": 7.02356,
+        "mean_residual": 0.0621252,
+        "n": 140,
+        "small_cell": false,
+        "value": "2"
+       },
+       {
+        "mae": 6.77693,
+        "mean_residual": 0.0751064,
+        "n": 120,
+        "small_cell": false,
+        "value": "3"
+       }
+      ]
+     },
+     {
+      "binned": false,
+      "binning": null,
+      "column": "cylinders",
+      "groups": [
+       {
+        "mae": 7.00616,
+        "mean_residual": -0.124855,
+        "n": 140,
+        "small_cell": false,
+        "value": "4"
+       },
+       {
+        "mae": 7.02356,
+        "mean_residual": 0.0621252,
+        "n": 140,
+        "small_cell": false,
+        "value": "6"
+       },
+       {
+        "mae": 6.77693,
+        "mean_residual": 0.0751064,
+        "n": 120,
+        "small_cell": false,
+        "value": "8"
+       }
+      ]
+     },
+     {
+      "binned": true,
+      "binning": "5 quantile bins of the rows shown",
+      "column": "displacement",
+      "groups": [
+       {
+        "mae": 7.04342,
+        "mean_residual": 0.101269,
+        "n": 80,
+        "small_cell": false,
+        "value": "(99.999, 118.0]"
+       },
+       {
+        "mae": 6.8402,
+        "mean_residual": 0.0475647,
+        "n": 80,
+        "small_cell": false,
+        "value": "(118.0, 136.0]"
+       },
+       {
+        "mae": 6.82312,
+        "mean_residual": 0.00889689,
+        "n": 80,
+        "small_cell": false,
+        "value": "(136.0, 154.0]"
+       },
+       {
+        "mae": 6.97876,
+        "mean_residual": -0.13303,
+        "n": 80,
+        "small_cell": false,
+        "value": "(154.0, 172.0]"
+       },
+       {
+        "mae": 7.03191,
+        "mean_residual": -0.0218184,
+        "n": 80,
+        "small_cell": false,
+        "value": "(172.0, 190.0]"
+       }
+      ]
+     },
+     {
+      "binned": true,
+      "binning": "5 quantile bins of the rows shown",
+      "column": "horsepower",
+      "groups": [
+       {
+        "mae": 6.77681,
+        "mean_residual": 0.31183,
+        "n": 80,
+        "small_cell": false,
+        "value": "(39.999, 46.016]"
+       },
+       {
+        "mae": 7.04207,
+        "mean_residual": -0.396531,
+        "n": 80,
+        "small_cell": false,
+        "value": "(46.016, 87.232]"
+       },
+       {
+        "mae": 7.22232,
+        "mean_residual": -0.537406,
+        "n": 80,
+        "small_cell": false,
+        "value": "(87.232, 198.342]"
+       },
+       {
+        "mae": 6.88168,
+        "mean_residual": -0.258348,
+        "n": 80,
+        "small_cell": false,
+        "value": "(198.342, 414.034]"
+       },
+       {
+        "mae": 6.79453,
+        "mean_residual": 0.883337,
+        "n": 80,
+        "small_cell": false,
+        "value": "(414.034, 769.0]"
+       }
+      ]
+     },
+     {
+      "binned": true,
+      "binning": "5 quantile bins of the rows shown",
+      "column": "weight",
+      "groups": [
+       {
+        "mae": 6.55878,
+        "mean_residual": 0.849426,
+        "n": 80,
+        "small_cell": false,
+        "value": "(1499.999, 1521.221]"
+       },
+       {
+        "mae": 7.13779,
+        "mean_residual": -0.412154,
+        "n": 80,
+        "small_cell": false,
+        "value": "(1521.221, 1540.073]"
+       },
+       {
+        "mae": 7.24261,
+        "mean_residual": -0.73913,
+        "n": 80,
+        "small_cell": false,
+        "value": "(1540.073, 1558.927]"
+       },
+       {
+        "mae": 7.272,
+        "mean_residual": -0.845836,
+        "n": 80,
+        "small_cell": false,
+        "value": "(1558.927, 1577.779]"
+       },
+       {
+        "mae": 6.50622,
+        "mean_residual": 1.15058,
+        "n": 80,
+        "small_cell": false,
+        "value": "(1577.779, 1599.0]"
+       }
+      ]
+     }
+    ],
+    "comparison": {
+     "difference": {
+      "high": -3.06441,
+      "low": -4.5617,
+      "point": -3.78715
+     },
+     "id": "UUID",
+     "level": 0.95,
+     "mae": {
+      "high": 7.27384,
+      "low": 6.6157,
+      "point": 6.94348
+     },
+     "replicates": 2000
+    },
+    "configuration": "ebm",
+    "draft": null,
+    "largest": [
+     {
+      "observed": 62.118,
+      "prediction": 47.3964,
+      "residual": 14.7216,
+      "row_key": "synthetic-18-0",
+      "values": {
+       "cylinders": "4",
+       "displacement": "140",
+       "horsepower": "659.847",
+       "origin": "1",
+       "weight": "1508.526"
+      }
+     },
+     {
+      "observed": 84.833,
+      "prediction": 70.6475,
+      "residual": 14.1855,
+      "row_key": "synthetic-19-19",
+      "values": {
+       "cylinders": "6",
+       "displacement": "160",
+       "horsepower": "769",
+       "origin": "2",
+       "weight": "1599"
+      }
+     },
+     {
+      "observed": 49.63,
+      "prediction": 35.498,
+      "residual": 14.132,
+      "row_key": "synthetic-1-17",
+      "values": {
+       "cylinders": "6",
+       "displacement": "100",
+       "horsepower": "40.106",
+       "origin": "2",
+       "weight": "1581"
+      }
+     },
+     {
+      "observed": 33.04,
+      "prediction": 47.1108,
+      "residual": -14.0708,
+      "row_key": "synthetic-13-12",
+      "values": {
+       "cylinders": "6",
+       "displacement": "110",
+       "horsepower": "273.505",
+       "origin": "2",
+       "weight": "1563"
+      }
+     },
+     {
+      "observed": 15.931,
+      "prediction": 29.8779,
+      "residual": -13.9469,
+      "row_key": "synthetic-3-7",
+      "values": {
+       "cylinders": "4",
+       "displacement": "160",
+       "horsepower": "42.87",
+       "origin": "1",
+       "weight": "1534.579"
+      }
+     }
+    ],
+    "predicted": [
+     30.0923,
+     27.5943,
+     30.8281,
+     29.1324,
+     32.3826,
+     31.2904,
+     35.4144,
+     37.8504,
+     37.5102,
+     40.7196,
+     39.0623,
+     42.8569,
+     28.6215,
+     25.0239,
+     27.0442,
+     28.9538,
+     26.5303,
+     28.9115,
+     26.3651,
+     29.0995,
+     26.138,
+     28.3444,
+     26.2073,
+     30.2236,
+     28.6481,
+     33.7237,
+     35.857,
+     34.4374,
+     37.2132,
+     35.498,
+     39.5748,
+     45.5258,
+     24.1712,
+     26.2993,
+     27.7797,
+     24.9239,
+     27.2941,
+     24.4165,
+     27.9321,
+     29.6277,
+     35.2727,
+     32.1003,
+     37.8266,
+     34.4646,
+     38.6996,
+     38.3004,
+     43.6177,
+     44.2505,
+     42.784,
+     47.2715,
+     47.6808,
+     52.507,
+     32.9478,
+     30.4837,
+     34.8019,
+     34.7673,
+     30.0004,
+     33.5621,
+     32.4741,
+     37.2723,
+     34.0644,
+     34.1629,
+     34.5503,
+     37.9414,
+     37.4685,
+     43.0439,
+     44.5931,
+     41.6208,
+     45.5881,
+     44.3957,
+     50.4989,
+     55.4428,
+     30.8933,
+     34.7112,
+     35.4251,
+     31.4715,
+     33.78,
+     31.6687,
+     36.7415,
+     37.7857,
+     37.768,
+     34.2665,
+     39.7722,
+     38.7063,
+     44.431,
+     45.8512,
+     42.8072,
+     46.7043,
+     45.0526,
+     50.8672,
+     55.0523,
+     55.9795,
+     37.0066,
+     37.7266,
+     33.9463,
+     36.2385,
+     34.2633,
+     38.6158,
+     39.4263,
+     35.7464,
+     36.6206,
+     38.5014,
+     39.9847,
+     44.3826,
+     47.1108,
+     43.6609,
+     47.9075,
+     46.2853,
+     50.5432,
+     54.1777,
+     54.1324,
+     60.041,
+     39.7692,
+     36.8033,
+     38.5668,
+     36.0458,
+     40.6316,
+     40.4513,
+     36.2628,
+     40.7065,
+     39.0838,
+     41.3558,
+     43.9673,
+     45.8254,
+     44.2427,
+     47.7034,
+     46.6117,
+     50.4342,
+     52.8902,
+     51.5187,
+     57.4581,
+     56.415,
+     39.106,
+     39.8235,
+     37.3009,
+     40.1525,
+     41.5767,
+     36.3607,
+     40.2611,
+     38.7076,
+     43.2622,
+     41.419,
+     46.8571,
+     44.117,
+     49.1409,
+     48.2346,
+     51.3368,
+     54.1666,
+     53.144,
+     56.4788,
+     56.9532,
+     60.6897,
+     42.2464,
+     39.9994,
+     42.1138,
+     43.0873,
+     38.9432,
+     42.1473,
+     40.9396,
+     44.6876,
+     44.5428,
+     44.6679,
+     45.4371,
+     49.7029,
+     49.299,
+     53.2549,
+     55.7087,
+     53.8411,
+     57.4847,
+     56.8295,
+     61.4731,
+     65.7474,
+     41.6229,
+     44.7016,
+     46.0186,
+     42.1749,
+     44.4694,
+     42.672,
+     47.2275,
+     47.3512,
+     47.3368,
+     44.4757,
+     50.6853,
+     50.2922,
+     54.2735,
+     57.5166,
+     54.7606,
+     58.8034,
+     57.5527,
+     60.7168,
+     67.1517,
+     68.5757,
+     46.0176,
+     49.02,
+     45.4644,
+     47.2652,
+     45.5753,
+     47.9103,
+     50.6729,
+     46.1249,
+     47.3964,
+     48.7513,
+     51.8903,
+     55.9139,
+     59.4773,
+     56.3887,
+     60.4866,
+     59.2526,
+     61.3964,
+     67.852,
+     67.4111,
+     72.2717,
+     51.7354,
+     48.9713,
+     50.9469,
+     48.2433,
+     50.0862,
+     53.1188,
+     48.9135,
+     52.2525,
+     50.7822,
+     54.0773,
+     56.3655,
+     60.1366,
+     57.2802,
+     61.005,
+     59.1362,
+     62.2685,
+     67.7911,
+     69.0591,
+     71.4607,
+     70.6475,
+     51.7914,
+     52.1085,
+     49.7553,
+     51.7995,
+     54.9142,
+     51.8986,
+     54.181,
+     52.5847,
+     29.4651,
+     26.2242,
+     29.8762,
+     29.3363,
+     33.008,
+     35.7269,
+     33.6384,
+     37.0587,
+     35.6101,
+     38.9226,
+     43.8591,
+     45.1934,
+     27.4515,
+     28.9362,
+     26.0328,
+     27.8044,
+     25.557,
+     28.9166,
+     29.9335,
+     26.5717,
+     26.9173,
+     27.8372,
+     28.2624,
+     32.4706,
+     34.2996,
+     32.0167,
+     36.2235,
+     34.9328,
+     39.1297,
+     40.9646,
+     41.7045,
+     46.4697,
+     29.7598,
+     25.6009,
+     28.0537,
+     25.7594,
+     29.121,
+     29.8779,
+     25.2502,
+     29.9518,
+     28.0364,
+     29.6159,
+     31.4349,
+     32.8232,
+     30.3591,
+     34.83,
+     33.944,
+     38.158,
+     40.1368,
+     37.8102,
+     42.3428,
+     43.0485,
+     27.1768,
+     28.2268,
+     26.0244,
+     29.0109,
+     29.1857,
+     24.1727,
+     28.2361,
+     26.9113,
+     30.1275,
+     26.429,
+     31.3185,
+     28.5931,
+     33.0148,
+     33.1568,
+     36.7951,
+     38.9511,
+     38.1476,
+     40.6407,
+     39.4808,
+     45.0257,
+     28.4967,
+     25.9243,
+     28.4257,
+     29.4793,
+     25.4801,
+     27.6704,
+     26.2226,
+     30.7801,
+     28.4837,
+     28.9706,
+     27.7845,
+     32.2358,
+     31.5869,
+     37.8834,
+     38.8079,
+     36.2323,
+     39.8599,
+     38.3992,
+     44.3031,
+     48.0797,
+     25.9821,
+     29.6275,
+     30.2503,
+     26.0515,
+     28.3217,
+     26.4219,
+     31.4967,
+     31.6009,
+     29.7263,
+     26.3367,
+     30.3653,
+     30.4758,
+     36.8316,
+     38.123,
+     34.9318,
+     38.9649,
+     37.7572,
+     42.7556,
+     46.0355,
+     46.8274,
+     29.9043,
+     30.3211,
+     26.8605,
+     29.1599,
+     26.8402,
+     31.6371,
+     31.3023,
+     27.0388,
+     26.9258,
+     29.4687,
+     29.1103,
+     35.1974,
+     36.8214,
+     33.6268,
+     38.5942,
+     36.7751,
+     40.5912,
+     44.3421,
+     44.5544,
+     47.7164,
+     30.762,
+     27.0545,
+     29.6978,
+     27.5054,
+     30.2133,
+     31.772,
+     27.3837,
+     30.5108,
+     33.2032,
+     33.5584,
+     36.8369,
+     37.7299,
+     34.9159,
+     39.22,
+     38.0268,
+     43.0393,
+     45.2754,
+     44.735,
+     48.6871,
+     47.4675,
+     30.4882,
+     31.6663,
+     29.2025,
+     33.8682,
+     33.7496,
+     29.775,
+     32.6043,
+     31.5519
+    ],
+    "scatter": {
+     "n_rows": 400,
+     "n_shown": 150,
+     "points": [
+      {
+       "observed": 35.801,
+       "prediction": 24.1712
+      },
+      {
+       "observed": 32.373,
+       "prediction": 24.9239
+      },
+      {
+       "observed": 33.96,
+       "prediction": 25.2502
+      },
+      {
+       "observed": 31.048,
+       "prediction": 25.6009
+      },
+      {
+       "observed": 35.705,
+       "prediction": 25.9821
+      },
+      {
+       "observed": 30.949,
+       "prediction": 26.0328
+      },
+      {
+       "observed": 34.125,
+       "prediction": 26.2073
+      },
+      {
+       "observed": 22.573,
+       "prediction": 26.2993
+      },
+      {
+       "observed": 35.913,
+       "prediction": 26.3651
+      },
+      {
+       "observed": 34.683,
+       "prediction": 26.5303
+      },
+      {
+       "observed": 33.17,
+       "prediction": 26.8605
+      },
+      {
+       "observed": 36.973,
+       "prediction": 26.9173
+      },
+      {
+       "observed": 23.849,
+       "prediction": 27.0442
+      },
+      {
+       "observed": 24.936,
+       "prediction": 27.2941
+      },
+      {
+       "observed": 23.566,
+       "prediction": 27.4515
+      },
+      {
+       "observed": 24.979,
+       "prediction": 27.6704
+      },
+      {
+       "observed": 23.716,
+       "prediction": 27.8044
+      },
+      {
+       "observed": 28.061,
+       "prediction": 28.0364
+      },
+      {
+       "observed": 24.137,
+       "prediction": 28.2268
+      },
+      {
+       "observed": 24.909,
+       "prediction": 28.3217
+      },
+      {
+       "observed": 34.845,
+       "prediction": 28.4837
+      },
+      {
+       "observed": 35.482,
+       "prediction": 28.5931
+      },
+      {
+       "observed": 25.215,
+       "prediction": 28.9115
+      },
+      {
+       "observed": 18.872,
+       "prediction": 28.9538
+      },
+      {
+       "observed": 23.259,
+       "prediction": 29.0109
+      },
+      {
+       "observed": 24.702,
+       "prediction": 29.121
+      },
+      {
+       "observed": 17.932,
+       "prediction": 29.1857
+      },
+      {
+       "observed": 35.733,
+       "prediction": 29.3363
+      },
+      {
+       "observed": 17.952,
+       "prediction": 29.4793
+      },
+      {
+       "observed": 18.066,
+       "prediction": 29.6277
+      },
+      {
+       "observed": 28.406,
+       "prediction": 29.7263
+      },
+      {
+       "observed": 25.301,
+       "prediction": 29.8762
+      },
+      {
+       "observed": 17.115,
+       "prediction": 29.9335
+      },
+      {
+       "observed": 38.788,
+       "prediction": 30.0004
+      },
+      {
+       "observed": 26.146,
+       "prediction": 30.2133
+      },
+      {
+       "observed": 19.543,
+       "prediction": 30.3211
+      },
+      {
+       "observed": 27.602,
+       "prediction": 30.3653
+      },
+      {
+       "observed": 37.134,
+       "prediction": 30.4882
+      },
+      {
+       "observed": 25.575,
+       "prediction": 30.7801
+      },
+      {
+       "observed": 40.361,
+       "prediction": 30.8933
+      },
+      {
+       "observed": 22.081,
+       "prediction": 31.3185
+      },
+      {
+       "observed": 23.379,
+       "prediction": 31.4967
+      },
+      {
+       "observed": 39.237,
+       "prediction": 31.5869
+      },
+      {
+       "observed": 27.721,
+       "prediction": 31.6663
+      },
+      {
+       "observed": 39.94,
+       "prediction": 32.0167
+      },
+      {
+       "observed": 30.383,
+       "prediction": 32.3826
+      },
+      {
+       "observed": 41.13,
+       "prediction": 32.4741
+      },
+      {
+       "observed": 30.156,
+       "prediction": 32.9478
+      },
+      {
+       "observed": 41.022,
+       "prediction": 33.1568
+      },
+      {
+       "observed": 24.366,
+       "prediction": 33.5584
+      },
+      {
+       "observed": 40.004,
+       "prediction": 33.6384
+      },
+      {
+       "observed": 28.744,
+       "prediction": 33.78
+      },
+      {
+       "observed": 41.627,
+       "prediction": 33.944
+      },
+      {
+       "observed": 34.526,
+       "prediction": 34.1629
+      },
+      {
+       "observed": 22.607,
+       "prediction": 34.2996
+      },
+      {
+       "observed": 40.648,
+       "prediction": 34.4646
+      },
+      {
+       "observed": 22.371,
+       "prediction": 34.7673
+      },
+      {
+       "observed": 40.434,
+       "prediction": 34.9159
+      },
+      {
+       "observed": 44.392,
+       "prediction": 34.9328
+      },
+      {
+       "observed": 32.093,
+       "prediction": 35.4144
+      },
+      {
+       "observed": 48.706,
+       "prediction": 35.6101
+      },
+      {
+       "observed": 41.597,
+       "prediction": 35.7464
+      },
+      {
+       "observed": 32.348,
+       "prediction": 36.2235
+      },
+      {
+       "observed": 43.478,
+       "prediction": 36.2628
+      },
+      {
+       "observed": 48.88,
+       "prediction": 36.6206
+      },
+      {
+       "observed": 30.577,
+       "prediction": 36.7951
+      },
+      {
+       "observed": 29.124,
+       "prediction": 36.8316
+      },
+      {
+       "observed": 32.769,
+       "prediction": 37.0066
+      },
+      {
+       "observed": 28.82,
+       "prediction": 37.2723
+      },
+      {
+       "observed": 44.291,
+       "prediction": 37.5102
+      },
+      {
+       "observed": 25.179,
+       "prediction": 37.7299
+      },
+      {
+       "observed": 27.997,
+       "prediction": 37.7857
+      },
+      {
+       "observed": 29.291,
+       "prediction": 37.8504
+      },
+      {
+       "observed": 33.303,
+       "prediction": 37.9414
+      },
+      {
+       "observed": 46.247,
+       "prediction": 38.1476
+      },
+      {
+       "observed": 51.302,
+       "prediction": 38.3992
+      },
+      {
+       "observed": 35.326,
+       "prediction": 38.5942
+      },
+      {
+       "observed": 34.306,
+       "prediction": 38.6996
+      },
+      {
+       "observed": 26.867,
+       "prediction": 38.8079
+      },
+      {
+       "observed": 29.65,
+       "prediction": 38.9511
+      },
+      {
+       "observed": 51.656,
+       "prediction": 39.0623
+      },
+      {
+       "observed": 35.473,
+       "prediction": 39.1297
+      },
+      {
+       "observed": 52.298,
+       "prediction": 39.4808
+      },
+      {
+       "observed": 29.846,
+       "prediction": 39.7692
+      },
+      {
+       "observed": 36.483,
+       "prediction": 39.8599
+      },
+      {
+       "observed": 31.752,
+       "prediction": 40.1368
+      },
+      {
+       "observed": 39.015,
+       "prediction": 40.2611
+      },
+      {
+       "observed": 32.754,
+       "prediction": 40.6316
+      },
+      {
+       "observed": 38.632,
+       "prediction": 40.7196
+      },
+      {
+       "observed": 33.219,
+       "prediction": 40.9646
+      },
+      {
+       "observed": 32.117,
+       "prediction": 41.5767
+      },
+      {
+       "observed": 49.585,
+       "prediction": 41.7045
+      },
+      {
+       "observed": 39.892,
+       "prediction": 42.1473
+      },
+      {
+       "observed": 40.662,
+       "prediction": 42.3428
+      },
+      {
+       "observed": 47.71,
+       "prediction": 42.784
+      },
+      {
+       "observed": 44.811,
+       "prediction": 42.8569
+      },
+      {
+       "observed": 55.501,
+       "prediction": 43.0485
+      },
+      {
+       "observed": 35.939,
+       "prediction": 43.6177
+      },
+      {
+       "observed": 37.383,
+       "prediction": 43.8591
+      },
+      {
+       "observed": 51.146,
+       "prediction": 44.2427
+      },
+      {
+       "observed": 35.271,
+       "prediction": 44.3421
+      },
+      {
+       "observed": 56.545,
+       "prediction": 44.3957
+      },
+      {
+       "observed": 58.11,
+       "prediction": 44.4757
+      },
+      {
+       "observed": 32.043,
+       "prediction": 44.5931
+      },
+      {
+       "observed": 39.635,
+       "prediction": 44.6876
+      },
+      {
+       "observed": 44.042,
+       "prediction": 45.0257
+      },
+      {
+       "observed": 34.494,
+       "prediction": 45.2754
+      },
+      {
+       "observed": 40.179,
+       "prediction": 45.5258
+      },
+      {
+       "observed": 44.139,
+       "prediction": 45.5881
+      },
+      {
+       "observed": 46.491,
+       "prediction": 46.0176
+      },
+      {
+       "observed": 53.552,
+       "prediction": 46.1249
+      },
+      {
+       "observed": 43.849,
+       "prediction": 46.4697
+      },
+      {
+       "observed": 55.613,
+       "prediction": 46.8274
+      },
+      {
+       "observed": 40.381,
+       "prediction": 47.2275
+      },
+      {
+       "observed": 45.474,
+       "prediction": 47.2715
+      },
+      {
+       "observed": 62.118,
+       "prediction": 47.3964
+      },
+      {
+       "observed": 44.737,
+       "prediction": 47.7034
+      },
+      {
+       "observed": 41.425,
+       "prediction": 47.9075
+      },
+      {
+       "observed": 57.73,
+       "prediction": 48.2346
+      },
+      {
+       "observed": 50.264,
+       "prediction": 48.7513
+      },
+      {
+       "observed": 58.127,
+       "prediction": 48.9713
+      },
+      {
+       "observed": 57.547,
+       "prediction": 49.299
+      },
+      {
+       "observed": 46.648,
+       "prediction": 50.0862
+      },
+      {
+       "observed": 44.79,
+       "prediction": 50.4342
+      },
+      {
+       "observed": 39.744,
+       "prediction": 50.6729
+      },
+      {
+       "observed": 46.48,
+       "prediction": 50.8672
+      },
+      {
+       "observed": 46.165,
+       "prediction": 51.3368
+      },
+      {
+       "observed": 62.838,
+       "prediction": 51.7914
+      },
+      {
+       "observed": 60.436,
+       "prediction": 51.8986
+      },
+      {
+       "observed": 51.338,
+       "prediction": 52.2525
+      },
+      {
+       "observed": 44.456,
+       "prediction": 52.8902
+      },
+      {
+       "observed": 49.35,
+       "prediction": 53.2549
+      },
+      {
+       "observed": 49.729,
+       "prediction": 54.0773
+      },
+      {
+       "observed": 45.001,
+       "prediction": 54.1777
+      },
+      {
+       "observed": 62.972,
+       "prediction": 54.7606
+      },
+      {
+       "observed": 47.225,
+       "prediction": 55.4428
+      },
+      {
+       "observed": 52.175,
+       "prediction": 55.9139
+      },
+      {
+       "observed": 62.575,
+       "prediction": 56.3887
+      },
+      {
+       "observed": 68.636,
+       "prediction": 56.8295
+      },
+      {
+       "observed": 65.423,
+       "prediction": 57.2802
+      },
+      {
+       "observed": 45.817,
+       "prediction": 57.5166
+      },
+      {
+       "observed": 70.399,
+       "prediction": 59.1362
+      },
+      {
+       "observed": 47.075,
+       "prediction": 59.4773
+      },
+      {
+       "observed": 56.863,
+       "prediction": 60.4866
+      },
+      {
+       "observed": 57.623,
+       "prediction": 61.005
+      },
+      {
+       "observed": 58.822,
+       "prediction": 61.4731
+      },
+      {
+       "observed": 56.134,
+       "prediction": 67.1517
+      },
+      {
+       "observed": 58.227,
+       "prediction": 67.852
+      },
+      {
+       "observed": 75.288,
+       "prediction": 69.0591
+      },
+      {
+       "observed": 70.244,
+       "prediction": 72.2717
+      }
+     ],
+     "sampling": "150 rows evenly spaced in prediction order"
+    }
+   }
+  ],
+  "observed": [
+   22.345,
+   36.028,
+   22.754,
+   36.368,
+   30.383,
+   40.841,
+   32.093,
+   29.291,
+   44.291,
+   38.632,
+   51.656,
+   44.811,
+   24.999,
+   36.699,
+   23.849,
+   18.872,
+   34.683,
+   25.215,
+   35.913,
+   26.209,
+   35.079,
+   25.859,
+   34.125,
+   25.603,
+   38.177,
+   31.118,
+   24.86,
+   43.529,
+   37.352,
+   49.63,
+   41.944,
+   40.179,
+   35.801,
+   22.573,
+   18.63,
+   32.373,
+   24.936,
+   34.013,
+   23.758,
+   18.066,
+   25.665,
+   38.457,
+   27.389,
+   40.648,
+   34.306,
+   46.673,
+   35.939,
+   32.801,
+   47.71,
+   45.474,
+   56.701,
+   48.572,
+   30.156,
+   39.538,
+   29.486,
+   22.371,
+   38.788,
+   28.191,
+   41.13,
+   28.82,
+   41.578,
+   34.526,
+   42.582,
+   33.303,
+   46.008,
+   36.264,
+   32.043,
+   47.648,
+   44.139,
+   56.545,
+   47.7,
+   47.225,
+   40.361,
+   30.515,
+   24.671,
+   39.025,
+   28.744,
+   40.819,
+   31.356,
+   27.997,
+   34.477,
+   45.333,
+   35.868,
+   47.036,
+   36.274,
+   34.24,
+   48.031,
+   44.118,
+   54.842,
+   46.48,
+   45.235,
+   62.311,
+   32.769,
+   27.277,
+   41.027,
+   32.538,
+   43.079,
+   32.152,
+   29.524,
+   41.597,
+   48.88,
+   36.594,
+   47.791,
+   35.996,
+   33.04,
+   49.54,
+   41.425,
+   55.49,
+   45.195,
+   45.001,
+   59.879,
+   55.756,
+   29.846,
+   42.074,
+   35.181,
+   45.158,
+   32.754,
+   30.154,
+   43.478,
+   35.045,
+   37.589,
+   32.875,
+   38.383,
+   35.954,
+   51.146,
+   44.737,
+   54.607,
+   44.79,
+   44.456,
+   58.751,
+   54.793,
+   67.01,
+   46.919,
+   37.806,
+   45.511,
+   36.9,
+   32.117,
+   44.723,
+   39.015,
+   47.662,
+   37.896,
+   50.166,
+   38.11,
+   51.265,
+   45.773,
+   57.73,
+   46.165,
+   42.627,
+   61.464,
+   54.338,
+   67.95,
+   59.375,
+   41.071,
+   50.309,
+   38.738,
+   33.421,
+   47.751,
+   39.892,
+   51.0,
+   39.635,
+   53.333,
+   42.94,
+   52.61,
+   46.379,
+   57.547,
+   49.35,
+   45.034,
+   59.681,
+   54.298,
+   68.636,
+   58.822,
+   58.443,
+   53.579,
+   41.395,
+   36.645,
+   47.75,
+   42.956,
+   53.141,
+   40.381,
+   37.297,
+   49.214,
+   58.11,
+   46.143,
+   59.289,
+   49.793,
+   45.817,
+   62.972,
+   56.614,
+   69.411,
+   59.081,
+   56.134,
+   74.751,
+   46.491,
+   39.877,
+   53.242,
+   44.485,
+   54.917,
+   43.036,
+   39.744,
+   53.552,
+   62.118,
+   50.264,
+   59.51,
+   52.175,
+   47.075,
+   62.575,
+   56.863,
+   69.501,
+   59.408,
+   58.227,
+   74.887,
+   70.244,
+   44.307,
+   58.127,
+   48.18,
+   59.361,
+   46.648,
+   40.708,
+   56.672,
+   51.338,
+   53.295,
+   49.729,
+   51.841,
+   49.986,
+   65.423,
+   57.623,
+   70.399,
+   59.003,
+   58.316,
+   75.288,
+   70.035,
+   84.833,
+   62.838,
+   54.722,
+   60.967,
+   51.107,
+   44.325,
+   60.436,
+   53.111,
+   62.53,
+   27.923,
+   35.975,
+   25.301,
+   35.733,
+   29.925,
+   22.434,
+   40.004,
+   33.832,
+   48.706,
+   36.383,
+   37.383,
+   52.146,
+   23.566,
+   18.13,
+   30.949,
+   23.716,
+   33.425,
+   24.354,
+   17.115,
+   32.213,
+   36.973,
+   24.185,
+   36.021,
+   26.782,
+   22.607,
+   39.94,
+   32.348,
+   44.392,
+   35.473,
+   33.219,
+   49.585,
+   43.849,
+   19.849,
+   31.048,
+   23.707,
+   34.365,
+   24.702,
+   15.931,
+   33.96,
+   26.106,
+   28.061,
+   18.22,
+   24.932,
+   21.379,
+   38.688,
+   30.898,
+   41.627,
+   35.806,
+   31.752,
+   46.505,
+   40.662,
+   55.501,
+   29.277,
+   24.137,
+   34.115,
+   23.259,
+   17.932,
+   31.863,
+   24.842,
+   36.601,
+   20.67,
+   32.973,
+   22.081,
+   35.482,
+   28.902,
+   41.022,
+   30.577,
+   29.65,
+   46.247,
+   39.567,
+   52.298,
+   44.042,
+   23.886,
+   34.453,
+   24.468,
+   17.952,
+   30.586,
+   24.979,
+   35.274,
+   25.575,
+   34.845,
+   25.75,
+   34.995,
+   29.278,
+   39.237,
+   29.908,
+   26.867,
+   43.758,
+   36.483,
+   51.302,
+   41.556,
+   40.95,
+   35.705,
+   23.441,
+   18.646,
+   30.932,
+   24.909,
+   35.282,
+   23.379,
+   18.157,
+   28.406,
+   37.47,
+   27.602,
+   38.883,
+   29.124,
+   27.149,
+   42.322,
+   34.923,
+   48.921,
+   39.384,
+   37.056,
+   55.613,
+   24.176,
+   19.543,
+   33.17,
+   25.917,
+   35.952,
+   24.085,
+   20.89,
+   35.79,
+   40.567,
+   26.749,
+   39.627,
+   27.753,
+   26.009,
+   40.047,
+   35.326,
+   47.83,
+   38.535,
+   35.271,
+   51.788,
+   48.2,
+   21.906,
+   35.304,
+   25.765,
+   36.509,
+   26.146,
+   19.164,
+   35.38,
+   28.514,
+   28.844,
+   24.366,
+   29.755,
+   25.179,
+   40.434,
+   32.205,
+   45.723,
+   36.188,
+   34.494,
+   51.719,
+   45.629,
+   59.314,
+   37.134,
+   27.721,
+   40.395,
+   26.696,
+   24.022,
+   33.734,
+   26.005,
+   40.354
+  ],
+  "partition": "dev",
+  "residuals_by": {
+   "binned": false,
+   "binning": null,
+   "column": "model_year",
+   "groups": [
+    {
+     "models": {
+      "ebm": {
+       "mean_residual": -10.0964
+      },
+      "linear": {
+       "mean_residual": -10.0981
+      },
+      "mean_baseline": {
+       "mean_residual": -10.0981
+      },
+      "ridge_nested_cv": {
+       "mean_residual": -10.0981
+      }
+     },
+     "n_rows": 80,
+     "small_count": false,
+     "value": "71"
+    },
+    {
+     "models": {
+      "ebm": {
+       "mean_residual": 7.12906
+      },
+      "linear": {
+       "mean_residual": 7.10552
+      },
+      "mean_baseline": {
+       "mean_residual": 7.10552
+      },
+      "ridge_nested_cv": {
+       "mean_residual": 7.10552
+      }
+     },
+     "n_rows": 80,
+     "small_count": false,
+     "value": "72"
+    },
+    {
+     "models": {
+      "ebm": {
+       "mean_residual": -2.92919
+      },
+      "linear": {
+       "mean_residual": -2.88695
+      },
+      "mean_baseline": {
+       "mean_residual": -2.88695
+      },
+      "ridge_nested_cv": {
+       "mean_residual": -2.88695
+      }
+     },
+     "n_rows": 80,
+     "small_count": false,
+     "value": "73"
+    },
+    {
+     "models": {
+      "ebm": {
+       "mean_residual": 10.052
+      },
+      "linear": {
+       "mean_residual": 10.0382
+      },
+      "mean_baseline": {
+       "mean_residual": 10.0382
+      },
+      "ridge_nested_cv": {
+       "mean_residual": 10.0382
+      }
+     },
+     "n_rows": 80,
+     "small_count": false,
+     "value": "74"
+    },
+    {
+     "models": {
+      "ebm": {
+       "mean_residual": -4.15262
+      },
+      "linear": {
+       "mean_residual": -4.15865
+      },
+      "mean_baseline": {
+       "mean_residual": -4.15865
+      },
+      "ridge_nested_cv": {
+       "mean_residual": -4.15865
+      }
+     },
+     "n_rows": 80,
+     "small_count": false,
+     "value": "75"
+    }
+   ],
+   "min_group_rows": 30
+  },
+  "unit": "mpg"
+ },
+ "write_sequence": 74
+}

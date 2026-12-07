@@ -4,7 +4,8 @@
 // The panel reads through `status`, `figures`, `profile` and `lesson` and writes through `decide` (contract.json, `reads` and `writes`).
 // The run tool starts the commands of its own contract, `run-tool.contract.md`.
 import { execFile } from "node:child_process";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
+import * as fs from "node:fs";
 import * as path from "node:path";
 import contract from "../contract.json";
 
@@ -33,7 +34,7 @@ export function readStudy(root: string, study: string, since?: number): Promise<
   return start(root, args, contract.read_timeout_ms);
 }
 
-export type JourneyPart = "pause" | "cards" | "path" | "glossary" | "all" | "data" | "evidence" | "whatif";
+export type JourneyPart = "pause" | "cards" | "path" | "glossary" | "all" | "data" | "evidence" | "whatif" | "audit";
 
 export function readJourney(root: string, study: string, part: JourneyPart, step?: string, value?: string, since?: number, delegation = false): Promise<Outcome> {
   const args = ["journey", `--study=${study}`, `--part=${part}`];
@@ -124,9 +125,25 @@ function progressOf(line: string): AdvanceProgress | undefined {
   return { index, total, step: words(v.step), stepN: count(v.step_n), stepsTotal: count(v.steps_total), stepName: words(v.step_name), command: v.command };
 }
 
+// What the extension declares of the agent behind each command, in the environment the CLI reads when it records a Decision: the
+// client, the extension's version and the digest of its guide file, each left out when it cannot be read. VS Code gives a tool no
+// model name, so none is declared, and one the environment holds is not passed on. The CLI records them as declared, never authenticated.
+function declaredAgent(root: string): NodeJS.ProcessEnv {
+  const folder = path.join(root, "clients", "vscode");
+  const readOrNone = (read: () => string): string | undefined => {
+    try { return read(); } catch { return undefined; }
+  };
+  return {
+    HYPOTRAIL_AGENT_CLIENT: "vscode",
+    HYPOTRAIL_AGENT_VERSION: readOrNone(() => String(JSON.parse(fs.readFileSync(path.join(folder, "package.json"), "utf8")).version)),
+    HYPOTRAIL_AGENT_MODEL: undefined,
+    HYPOTRAIL_AGENT_GUIDE_SHA256: readOrNone(() => createHash("sha256").update(fs.readFileSync(path.join(folder, "hypotrail-guide.agent.md"))).digest("hex")),
+  };
+}
+
 function start(root: string, args: string[], timeout: number, env?: NodeJS.ProcessEnv, input?: string, keepRefusal = false,
   onProgress?: (progress: AdvanceProgress) => void): Promise<Outcome> {
-  const childEnv = { ...process.env, ...env };
+  const childEnv = { ...process.env, ...declaredAgent(root), ...env };
   delete childEnv.GITHUB_ACTIONS;
   delete childEnv.GITHUB_WORKFLOW_REF;
   return new Promise((resolve) => {
@@ -286,11 +303,13 @@ export async function publishJourneyDelivery(
 }
 
 // Starts one command of the run tool, with the arguments the tool built after the first ones, and the write's limits. One call starts at
-// most one process, whatever its outcome: the bridge never starts a command again.
-export async function runCommand(root: string, args: string[]): Promise<Outcome> {
+// most one process, whatever its outcome: the bridge never starts a command again. `deliver` marks a `report` of the deliver tool, which
+// the CLI alone lets write the lesson page, the notebook or the workbench after the final test's recorded opening.
+export async function runCommand(root: string, args: string[], deliver = false): Promise<Outcome> {
   const outcome = await start(root, args, contract.write_timeout_ms, {
     HYPOTRAIL_RUN_TOOL: "1",
     HYPOTRAIL_RUN_TOOL_RECEIPT: "1",
+    HYPOTRAIL_DELIVER_TOOL: deliver ? "1" : undefined,
   });
   return outcome.outcome === "no_answer" ? { ...outcome, note: contract.write_no_answer_words } : outcome;
 }

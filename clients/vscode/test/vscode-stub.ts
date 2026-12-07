@@ -40,7 +40,8 @@ export const state = {
   settings: {} as Record<string, unknown>,
   pick: (items: readonly string[]): string | undefined => items[0],
   informationChoice: undefined as string | undefined,
-  warningChoice: undefined as string | undefined,
+  // The button a modal answers, or a function of the modal's arguments when a walk meets several modals.
+  warningChoice: undefined as string | undefined | ((...args: unknown[]) => string | undefined),
   commands: new Map<string, (...args: unknown[]) => unknown>(),
   uriHandlers: [] as { handleUri(uri: unknown): unknown }[],
   panels: [] as StubPanel[],
@@ -179,7 +180,8 @@ export const window = {
   },
   showWarningMessage(...args: unknown[]) {
     record("showWarningMessage", args);
-    return Promise.resolve(state.warningChoice);
+    const choice = state.warningChoice;
+    return Promise.resolve(typeof choice === "function" ? choice(...args) : choice);
   },
   showErrorMessage(...args: unknown[]) {
     record("showErrorMessage", args);
@@ -210,6 +212,11 @@ export const window = {
   showTextDocument(...args: unknown[]) {
     record("showTextDocument", args);
     return state.shown(...args);
+  },
+  // The terminal the client opens: its options are recorded, and `show` is recorded as a call of its own.
+  createTerminal(options: unknown) {
+    record("createTerminal", [options]);
+    return { show: () => record("terminal.show", []), dispose(): void {} };
   },
   registerUriHandler(handler: { handleUri(uri: unknown): unknown }) {
     record("registerUriHandler", [handler]);

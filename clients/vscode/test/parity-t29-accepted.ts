@@ -28,7 +28,7 @@ export const t29PreOpeningViews: Record<Scope, readonly string[]> = {
 };
 
 const file = join(__dirname, "..", "..", "..", "..", "docs", "parity", "t29-accepted-differences.json");
-type GapSet = { ticket: number; observations: Partial<Record<Scope | "end", Record<string, ExactDifference[]>>> };
+type GapSet = { ticket: number; observations: Partial<Record<Scope | "end" | "whatif", Record<string, ExactDifference[]>>> };
 const { scopes, provisionalProductGaps = [], ownerAcceptedProductGaps = [] } = JSON.parse(readFileSync(file, "utf8")) as {
   scopes: Partial<Record<Scope, Views>>;
   provisionalProductGaps?: GapSet[];
@@ -336,15 +336,29 @@ export function observeEndDifferences(build: DomRecord[], reference: DomRecord[]
   return observeT29Differences("now", region(build, BLOCKS.now), twin);
 }
 
-export function assertEndDifferences(views: Views): void {
-  const gapViews = productGaps.map(({ observations }) => observations.end ?? {});
+// The views of a comparison with no owner list: each of their differences is a recorded product gap.
+function assertRecordedGaps(key: "end" | "whatif", names: readonly string[], views: Views): string[] {
+  const gapViews = productGaps.map(({ observations }) => observations[key] ?? {});
   const changed: string[] = [];
-  for (const name of new Set([...endViews, ...Object.keys(views), ...gapViews.flatMap(Object.keys)])) {
+  for (const name of new Set([...names, ...Object.keys(views), ...gapViews.flatMap(Object.keys)])) {
     const actual = views[name]?.differences;
     const gaps = gapViews.map((entries) => entries[name] ?? []);
-    if (!endViews.includes(name) || actual === undefined || !merges(actual, gaps)) {
+    if (!names.includes(name) || actual === undefined || !merges(actual, gaps)) {
       changed.push(`${name} (observed ${actual?.length ?? "absent"}, listed ${gaps.flat().length})`);
     }
   }
+  return changed;
+}
+
+export function assertEndDifferences(views: Views): void {
+  const changed = assertRecordedGaps("end", endViews, views);
   assert.ok(changed.length === 0, `End differences must match the recorded product gaps: ${changed.join(", ")}`);
+}
+
+// The open What if drawer's body against the twin's What if view, on two kept reads (journey-whatif.test.ts).
+export const whatifViews: readonly string[] = ["14-model_choice-pause", "18-done"];
+
+export function assertWhatifDifferences(views: Views): void {
+  const changed = assertRecordedGaps("whatif", whatifViews, views);
+  assert.ok(changed.length === 0, `What if differences must match the recorded product gaps: ${changed.join(", ")}`);
 }

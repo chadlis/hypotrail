@@ -46,7 +46,7 @@ def test_answer_records_the_persons_words_and_returns_the_next_pause(first_pause
     assert code == 0 and err == ""
     assert reply["ok"] is True and reply["replayed"] is False
     decision = reply["decision"]
-    assert decision["schema_version"] == "decision/2"
+    assert decision["schema_version"] == "decision/3"
     assert decision["author"] == "human"
     assert decision["question_id"] == f"journey:{offered['id']}"
     assert decision["option_id"] == "continue"

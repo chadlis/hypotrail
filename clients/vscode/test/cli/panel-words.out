@@ -3,7 +3,7 @@
   "replayed": false,
   "decision": {
     "kind": "decision",
-    "schema_version": "decision/2",
+    "schema_version": "decision/3",
     "decision_id": "00000000-0000-4000-8000-000000000009",
     "request_id": "panel-words",
     "question": "Which Configuration do we keep after this Comparison?",
@@ -24,6 +24,21 @@
       ],
       "channel": "panel",
       "by": null,
+      "authenticated": false
+    },
+    "decision_authority": "accompanied",
+    "guidance_depth": null,
+    "rationale": {
+      "origin": "person",
+      "texts": [
+        "Keep the Control, she wrote \u00ab on garde le t\u00e9moin \u00bb.\nAnd \"the lag feature can wait\".\n"
+      ]
+    },
+    "agent": {
+      "client": null,
+      "version": null,
+      "model": null,
+      "guide_sha256": null,
       "authenticated": false
     }
   }

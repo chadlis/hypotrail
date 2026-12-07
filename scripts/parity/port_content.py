@@ -424,7 +424,9 @@ _PANEL_SUBSECTIONS = {
     ("evidence", "diag", "rows"): {"out_of_fold", "final_test"},
     ("evidence", "diag", "segments"): {"small"},
     ("evidence", "variants", "card", "tuningParams"): {"alpha", "interactions", "max_depth", "other"},
-    ("figures", "whatif"): {"calm", "open"},
+    ("figures", "whatif"): {
+        "calm", "open", "residualTitle", "largestTitle", "largestColumns", "configuration", "noDiagnostics", "byYearMissing",
+    },
     ("figures", "diagrams"): {"partition", "folds", "pipeline", "oneSe", "ledger"},
     ("figures", "diagrams", "partition", "methods"): {"quantile_stratified"},
 }

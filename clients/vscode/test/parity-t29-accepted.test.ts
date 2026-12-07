@@ -369,7 +369,7 @@ test("a chart on a review view is compared strictly whatever step its Now card s
 
 test("the #555 and #561 product gaps stay on their ticket paths and out of the owner-slice list", () => {
   const all = productGaps;
-  assert.deepEqual(all.map(({ ticket }) => ticket), [555, 555, 561, 561, 561, 561, 561, 561, 561, 574, 588, 589, 574, 565, 564, 565, 588, 589]);
+  assert.deepEqual(all.map(({ ticket }) => ticket), [555, 555, 561, 561, 561, 561, 561, 561, 561, 574, 588, 589, 574, 609, 565, 564, 565, 588, 589]);
   // Row G-38: the records of the owner's #589 decisions are their own set, counted apart below.
   const changes = all.filter(({ ticket }) => ticket === 589);
   assert.equal((changes[0] as { ownerDecision?: string }).ownerDecision, "https://github.com/chadlis/hypotrail/issues/589#issuecomment-7441367754");
@@ -401,7 +401,7 @@ test("the #555 and #561 product gaps stay on their ticket paths and out of the o
       "09-train_eda review": 15, "10-models review": 10, "11-model_variant review": 8, "12-model_choice review": 11 },
   });
   assert.deepEqual(Object.keys(manifest.scopes).sort(), ["document", "now"]);
-  assert.throws(() => assertT29FinalScope(), new RegExp("outstanding exclusions or product gaps: #574: 3 provisional product observations, "
+  assert.throws(() => assertT29FinalScope(), new RegExp("outstanding exclusions or product gaps: #574: 3 provisional product observations, #609: 30 provisional product observations, "
     + "#565: 152 provisional product observations, #564: 12 provisional product observations, #565: 31 provisional product observations, "
     + "#588: 4 provisional product observations, #589: 15 provisional product observations$"));
   // #586 (the copy button names the pause's question): since G-38 moved the button with "The chat waits for", each
@@ -469,14 +469,15 @@ test("the path scope has no accepted list: each of its differences must be a rec
   assert.throws(() => assertT29AcceptedDifferences("path", missing), new RegExp(view));
 });
 
-test("the owner's final review (D-979) accepts every product-gap set it saw but the four end parts of #574, and none recorded since", () => {
+test("the owner's final review (D-979) accepts every product-gap set it reviewed but the four end parts of #574, and none recorded since", () => {
   const signature = "https://github.com/chadlis/hypotrail/issues/75#issuecomment-7456217411";
   const accepted = manifest.ownerAcceptedProductGaps ?? [];
   assert.deepEqual(accepted.map(({ ticket }) => ticket), [555, 555, 561, 561, 561, 561, 561, 561, 561, 574, 588, 589]);
   for (const set of accepted) assert.equal(set.ownerSignature, signature);
-  // The step 1 Discovery reading's sets were recorded after that review: none carries a signature.
+  // The #609 set (the open What if drawer's records) and the step 1 Discovery reading's sets were recorded after that
+  // review: none carries a signature.
   const provisional = manifest.provisionalProductGaps ?? [];
-  assert.deepEqual(provisional.map(({ ticket }) => ticket), [574, 565, 564, 565, 588, 589]);
+  assert.deepEqual(provisional.map(({ ticket }) => ticket), [574, 609, 565, 564, 565, 588, 589]);
   for (const set of provisional) assert.ok(!("ownerSignature" in set), `#${set.ticket}`);
   // Row G-40: of the #574 end parts, only the handoff export's button and its folder sentence are signed.
   const exported = accepted.find(({ ticket }) => ticket === 574)!;

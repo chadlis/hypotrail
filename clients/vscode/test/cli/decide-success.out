@@ -3,7 +3,7 @@
   "replayed": false,
   "decision": {
     "kind": "decision",
-    "schema_version": "decision/2",
+    "schema_version": "decision/3",
     "decision_id": "UUID",
     "request_id": "panel-1",
     "question": "Which Configuration do we keep after this Comparison?",
@@ -18,6 +18,16 @@
     "write_sequence": 13,
     "question_id": null,
     "option_id": null,
-    "words": null
+    "words": null,
+    "decision_authority": "accompanied",
+    "guidance_depth": null,
+    "rationale": null,
+    "agent": {
+      "client": null,
+      "version": null,
+      "model": null,
+      "guide_sha256": null,
+      "authenticated": false
+    }
   }
 }

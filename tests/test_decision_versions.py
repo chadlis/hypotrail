@@ -1,4 +1,4 @@
-"""Ticket #244: a Study that holds a `decision/1` record and `decision/2` records.
+"""Ticket #244: a Study that holds a `decision/1` record and records `decide` writes later (`decision/3` since chadlis/hypotrail#624).
 
 The kept `decision/1` record (`tests/fixtures/decision_1/`) was recorded by `decide` at `39fdc92`, on a Bike Study made by `init` there; it
 cites that Study's References set. A record of `decision/1` still reads, still replays and is never rewritten. No model is called.
@@ -30,7 +30,7 @@ def kept_decide(study, *extra, request_id=RECORD["request_id"]):
     return run_json("decide", *flags, "--request-id", request_id, "--read-sequence", seq(study), *extra)
 
 
-def test_a_decision_1_record_is_listed_as_stored_replays_conflicts_on_words_and_stays_byte_identical_beside_a_decision_2(tmp_path):
+def test_a_decision_1_record_is_listed_as_stored_replays_conflicts_on_words_and_stays_byte_identical_beside_a_newer_record(tmp_path):
     study = holding_both(tmp_path)
     kept = KEPT_FILE.read_bytes()
 
@@ -51,8 +51,8 @@ def test_a_decision_1_record_is_listed_as_stored_replays_conflicts_on_words_and_
 
     code, payload, err = kept_decide(study, request_id="beside-it")
     assert code == 0, (payload, err)
-    assert (payload["replayed"], payload["decision"]["schema_version"]) == (False, "decision/2")
+    assert (payload["replayed"], payload["decision"]["schema_version"]) == (False, "decision/3")
 
     code, listing, err = run_json("status", "--study", study)
-    assert [row["schema_version"] for row in listing["decisions"]] == ["decision/1", "decision/2"]
+    assert [row["schema_version"] for row in listing["decisions"]] == ["decision/1", "decision/3"]
     assert (study / "decisions" / KEPT_FILE.name).read_bytes() == kept

@@ -142,15 +142,79 @@ def replace_atomically(target: Path, data: bytes) -> None:
     _fsync_dir(target.parent)
 
 
+def replace_holding(target: Path, data: bytes, holding) -> Path | None:
+    """Replace `target` by `data` through a temporary file and a rename, after giving the file there a second name: the first
+    free `holding(n)`, n = 1, 2, … Return that name, or None when no file was there. The caller fsyncs the folder
+    (`sync_folder`) once it has read the replaced file.
+
+    The second name is a hard link made before the rename, so an edit written in place to `target` until the rename is in
+    it, and no byte is written twice. A folder that holds no hard link gets a copy instead, which misses an edit written
+    between the copy and the rename. A failure before the rename removes the second name, `target` being as it was. Once the
+    rename is called, the second name is removed only when `target` still holds the same bytes: an interrupt that lands
+    after the rename took effect leaves it, as the only name of the replaced file."""
+    target = Path(target)
+    temporary = target.with_name(f".{target.name}.{os.getpid()}.{uuid.uuid4().hex[:8]}{TEMP_SUFFIX}")
+    held = None
+    try:
+        number = 1
+        while held is None and target.is_file() and not target.is_symlink():
+            candidate = Path(holding(number))
+            try:
+                try:
+                    os.link(target, candidate, follow_symlinks=False)
+                except (FileExistsError, FileNotFoundError):
+                    raise
+                except (OSError, NotImplementedError):
+                    create_exclusively(candidate, target.read_bytes())
+                held = candidate
+            except FileExistsError:
+                number += 1
+            except FileNotFoundError:
+                continue  # `target` went away meanwhile: the loop looks again
+        with open(temporary, "wb") as handle:
+            handle.write(data)
+            handle.flush()
+            os.fsync(handle.fileno())
+    except BaseException:
+        temporary.unlink(missing_ok=True)
+        if held is not None:
+            held.unlink(missing_ok=True)
+        raise
+    try:
+        os.replace(temporary, target)
+    except BaseException:
+        temporary.unlink(missing_ok=True)
+        if held is not None and _same_bytes(target, held):
+            held.unlink(missing_ok=True)
+        raise
+    return held
+
+
+def _same_bytes(one: Path, other: Path) -> bool:
+    try:
+        return one.read_bytes() == other.read_bytes()
+    except OSError:
+        return False
+
+
+def sync_folder(path: Path) -> None:
+    """Fsync the folder `path`, so that a rename in it is durable."""
+    _fsync_dir(Path(path))
+
+
 def create_exclusively(target: Path, data: bytes) -> None:
     """Write `data` to `target` only when no file is there (`FileExistsError` otherwise), flush and fsync it, then fsync the folder.
 
     The path is not checked against the Study. It keeps a person's copy of a file that `report` is about to replace (#590)."""
     target = Path(target)
     with open(target, "xb") as handle:
-        handle.write(data)
-        handle.flush()
-        os.fsync(handle.fileno())
+        try:
+            handle.write(data)
+            handle.flush()
+            os.fsync(handle.fileno())
+        except BaseException:
+            target.unlink(missing_ok=True)  # a part of `data` is never left under the name
+            raise
     _fsync_dir(target.parent)
 
 

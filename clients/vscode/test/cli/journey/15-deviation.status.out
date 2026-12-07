@@ -368,20 +368,30 @@
   "write_sequence": 42,
   "decisions": [
     {
+      "agent": {
+        "authenticated": false,
+        "client": null,
+        "guide_sha256": null,
+        "model": null,
+        "version": null
+      },
       "author": "human",
       "cited_ids": [
         "00000000-0000-4000-8000-000000000008"
       ],
+      "decision_authority": "accompanied",
       "decision_id": "00000000-0000-4000-8000-000000000009",
+      "guidance_depth": null,
       "kind": "decision",
       "option": "Keep the Control",
       "option_id": null,
       "question": "Which Configuration do we keep after this Comparison?",
       "question_id": null,
+      "rationale": null,
       "read_sequence": 12,
       "request_id": "panel-1",
       "revision": "0000000000000000000000000000000000000000000000000000000000000002",
-      "schema_version": "decision/2",
+      "schema_version": "decision/3",
       "source": null,
       "words": null,
       "write_sequence": 13,
@@ -438,20 +448,35 @@
       "level": "undeclared"
     },
     {
+      "agent": {
+        "authenticated": false,
+        "client": null,
+        "guide_sha256": null,
+        "model": null,
+        "version": null
+      },
       "author": "proxy",
       "cited_ids": [
         "00000000-0000-4000-8000-00000000000e"
       ],
+      "decision_authority": "accompanied",
       "decision_id": "00000000-0000-4000-8000-00000000000f",
+      "guidance_depth": null,
       "kind": "decision",
       "option": "Keep the Control",
       "option_id": null,
       "question": "Which Configuration do we keep after this Comparison?",
       "question_id": null,
+      "rationale": {
+        "origin": "rule",
+        "texts": [
+          "rule: keep the Configuration with the lowest MAE"
+        ]
+      },
       "read_sequence": 28,
       "request_id": "proxy-1",
       "revision": "0000000000000000000000000000000000000000000000000000000000000017",
-      "schema_version": "decision/2",
+      "schema_version": "decision/3",
       "source": "rule: keep the Configuration with the lowest MAE",
       "words": null,
       "write_sequence": 29,
