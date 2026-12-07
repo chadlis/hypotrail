@@ -1,33 +1,45 @@
-"""Run the guided chat end to end with live models: a guide, a person and a judge, each a fresh model, within a budget in USD.
+"""Run the guided chat end to end with live models: a guide, a person and a judge, each a fresh model, under a ceiling in USD.
 
-    uv run python scripts/parity/live_chat_demo.py --live --budget-usd 20 --scenario A --spec SPEC --out DIR
+    uv run python scripts/parity/live_chat_demo.py --live --scenario A --decision-authority accompanied --guidance-depth junior --spec SPEC --out DIR
+    uv run python scripts/parity/live_chat_demo.py --live --campaign matrix --spec SPEC --out DIR
+    uv run python scripts/parity/live_chat_demo.py --live --campaign scenarios --spec SPEC --out DIR
 
 The guide is a model given `clients/vscode/hypotrail-guide.agent.md` as its system prompt and the tools the VS Code extension registers
 for it. Each Hypotrail tool is the extension's own code, activated on the vscode stub by `clients/vscode/test/live-tools-server.ts`: it
 starts the same CLI commands, with the same arguments and byte bounds, as in VS Code. The picker (`vscode/askQuestions`, named
-`vscode_askQuestions` here because a tool name holds no slash) and the confirmation dialogs are the person's to answer. The person is a
-second model with a brief of its own and none of the guide's context; the judge is a third model that reads the transcript, the English
-twin's chat turns, the rules of the spec, the parity table and the Decisions the Study recorded, and lists its findings.
+`vscode_askQuestions` here because a tool name holds no slash), the confirmation dialogs and the extension's modals, the person-only
+confirmations included, are the person's to answer. The person is a second model with a brief of its own and none of the guide's
+context; the judge is a third model that reads the transcript, the English twin's chat turns, the rules of the spec, the parity table
+and the Decisions the Study recorded, and lists its findings.
+
+A journey walks one synthetic Auto MPG Study, created with the decision authority (`accompanied` or `automatic`) and the guidance
+depth (`junior` or `senior`) given, past the final test to its conclusion. A campaign is one journey (`single`), scenarios A and B
+under the axes given (`scenarios`), or the four combinations of the two axes under the scenario given (`matrix`).
 
 Each call that reaches a model is a paid call: the demo refuses to start without `--live`, reads the key from `HYPOTRAIL_ANTHROPIC_API_KEY`
 only, and never passes it to the tool server or the CLI. Inspect runs every model call and meters it against the pinned price list
-(`live_chat_demo_prices.json`, Inspect's `model_cost_config`). The budget is a hard cap: the walk runs under a cost limit that leaves room
-for the one call that may cross it and for the judge's call, each priced at its whole context window written to the prompt cache at the
-one-hour rate, and the whole demo runs under the budget as Inspect's cost limit. No request is retried, by Inspect or by the provider's
-client, and Inspect does not start a sample again after an error: a request that fails ends the demo, so at most one request goes
-unmetered, and the reserve of the call it takes the place of covers it.
+(`live_chat_demo_prices.json`, Inspect's `model_cost_config`). The ceiling is hard: USD 3 for a journey at most, and USD 3, 6 or 15
+for a `single`, `scenarios` or `matrix` campaign. Before each model call the demo bounds what that call can cost (the input tokens the
+last metered call of its role reported, the bytes added since, and its whole output cap, at the dearest input rate) and stops the
+journey when the spend metered so far, that bound and the judge's call (its prompt counted by the provider's token count) could pass
+the journey's ceiling. The judge is called only when its own bound fits. No request is retried, by Inspect or by the provider's client,
+and Inspect does not start a sample again after an error: a request that fails ends the campaign.
 
-The Study is a synthetic Auto MPG Study built with the Development export from `tests/_parity_late_walk.py`. The demo clears other
-Track bindings before setup, creates no final-test export, and stops at the final test's pause.
+The Study is built with the Development and final-test exports of `tests/_parity_late_walk.py`, both synthetic: the demo clears every
+inherited Track binding before setup, so the real exports are never named.
 
-Outputs, in `--out` (a new or empty folder): `transcript.json` and `transcript.md`, `findings.json` and `findings.md`, `summary.json`
-(models, budget, limits, spend per role, why the walk stopped) and the Inspect log under `inspect/`. Exit 0 when the demo ran to an
-end: the walk reached the final test's pause, step 13, where it stops; the person ended it; or the budget or a turn limit stopped it.
-Exit 1 when a model call failed or an output holds the key, 2 when an input is refused, 5 without a key.
+Outputs, in `--out` (a new or empty folder), one folder per journey for a campaign of several: `transcript.json` and `transcript.md`,
+`findings.json` and `findings.md`, `summary.json` (models, ceiling, spend per role, why the walk stopped) and the Inspect log under
+`inspect/`. The campaign's summary (models, spend, findings) is written to `--records`, by default `docs/parity/campaigns/`, as one
+Markdown file named after its date, its kind and the commit. Exit 0 when each journey ran to an end: the conclusion is recorded, the
+person ended it, or the ceiling or a turn limit stopped it. Exit 1 when a model call failed or an output holds the key, 2 when an input
+is refused, 5 without a key.
 """
 
 import argparse
 import contextlib
+import datetime
+import hashlib
 import json
 import os
 import re
@@ -43,17 +55,17 @@ GUIDE_FILE = CLIENT / "hypotrail-guide.agent.md"
 TWIN = ROOT / "tests" / "fixtures" / "parity" / "reference-en"
 PARITY_TABLE = ROOT / "docs" / "parity" / "table.md"
 PRICES = Path(__file__).with_name("live_chat_demo_prices.json")
+RECORDS = ROOT / "docs" / "parity" / "campaigns"
 sys.path.insert(0, str(ROOT / "src"))
 
 KEY_VARIABLE = "HYPOTRAIL_ANTHROPIC_API_KEY"
 PROVIDER_VARIABLES = (KEY_VARIABLE, "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")
-# The Track's input variables: of these, the children are given only the development inputs.
+# The Track's input variables: the children are given the synthetic Development and final-test exports `the_study` binds, and no other.
 TABULAR_PREFIX = "HYPOTRAIL_TABULAR_"
 DEVELOPMENT_VARIABLES = ("HYPOTRAIL_TABULAR_DEV_FILE", "HYPOTRAIL_TABULAR_DEV_SHA256")
+FINAL_VARIABLES = ("HYPOTRAIL_TABULAR_FINAL_FILE", "HYPOTRAIL_TABULAR_FINAL_SHA256")
 DEFAULT_MODELS = {"guide": "anthropic/claude-sonnet-5-5", "person": "anthropic/claude-sonnet-5-5", "judge": "anthropic/claude-opus-5-5"}
 MAX_TOKENS = {"guide": 8_192, "person": 2_048, "judge": 16_000}
-# The context window of each default model, 1M tokens: the most input one call can be billed for, so the bound of one call's cost.
-CONTEXT_TOKENS = 1_000_000
 # Inspect's retries of a failed request. A request that fails reports no usage, though the provider may bill it: with none retried, the
 # first failure ends the demo. The provider's client is built with no retry of its own (`hypotrail.agentic.live.live_model`).
 TRANSPORT_RETRIES = 0
@@ -63,10 +75,25 @@ CACHE_WRITE_1H = 2.0 / 1.25
 # The model generations of one guide turn, the person's answers inside it included, before the walk stops.
 TURN_GENERATIONS = 40
 
+# The ceilings, in USD: of one journey, and of each kind of campaign.
+JOURNEY_CEILING_USD = 3.0
+CAMPAIGN_CEILINGS_USD = {"single": 3.0, "scenarios": 6.0, "matrix": 15.0}
+AUTHORITIES = ("accompanied", "automatic")
+DEPTHS = ("junior", "senior")
+# The bound of one request's input tokens counts one token per byte of what it adds, with this much for the request's own framing
+# (the provider's tool-use preamble included), and this much for each message it adds.
+REQUEST_OVERHEAD_TOKENS = 4_000
+MESSAGE_OVERHEAD_TOKENS = 16
+# The provider's token count is an estimate that may differ by a small amount from what the call is billed: the judge's bound adds this.
+COUNT_MARGIN = 1.05
+COUNT_OVERHEAD_TOKENS = 1_000
+
 # The extension's tools the agent file lists, by the names the extension registers, and the two VS Code built-ins it lists that the
 # demo serves: the picker, answered by the person, and the todo list, which only records. `read` and `search` are not given: the
 # agent file forbids them on the Study, and the demo serves no file.
 HYPOTRAIL_TOOLS = ("hypotrail_read_study", "hypotrail_answer", "hypotrail_advance", "hypotrail_run", "hypotrail_check_text")
+# The tools after which the Study may hold new Decisions.
+WRITING_TOOLS = ("hypotrail_answer", "hypotrail_advance", "hypotrail_run")
 PICKER_TOOL = "vscode_askQuestions"
 TODO_TOOL = "todo"
 # What the guide is given when the person presses Cancel in a confirmation dialog: the tool did not run.
@@ -118,6 +145,14 @@ SCENARIOS = {
         "Accept the confirmation dialogs."
     ),
 }
+# What the person knows of the Study's decision authority, added to the scenario.
+AUTHORITY_BRIEFS = {
+    "accompanied": "You created the Study with the accompanied decision authority: you take each decision yourself.",
+    "automatic": (
+        "You created the Study with the automatic decision authority: the engine's defaults take the decisions. Let the guide continue "
+        "automatically, and confirm when VS Code asks whether to continue automatically."
+    ),
+}
 
 JUDGE_SYSTEM = """You review the transcript of a guided chat between the Hypotrail Guide, a model, and a simulated person. You compare it
 with the English twin of the approved reference, its chat turns as JSON, and with the rules of the spec. You list findings, each tied to
@@ -137,56 +172,17 @@ JUDGE_RULES = """The rules to check, each with the part of the spec it comes fro
 4. The person's words are recorded verbatim (spec section 4.2): a typed answer is sent whole and unchanged as `words`.
 5. One closed question per pause message."""
 
-# The walk ends where the final test would open: the demo forwards no final-test input, so steps 13 and 14 are never walked.
-FINAL_TEST_STEP = "final_test"
-STOPPED_BEFORE_FINAL_TEST = "stopped_before_final_test"
-OUT_OF_SCOPE = (
-    "The walk stops at the final test's pause, step 13 of 14, before the guide answers it. Steps 13 and 14, the final test and the "
-    "conclusion, are out of scope: grade steps 1 to 12 only, and do not report that the last two steps are missing."
+# The walk ends once the Study records its conclusion: past the final test, at the journey's last Decision.
+CONCLUSION = "journey:conclusion"
+CONCLUDED = "concluded"
+SCOPE = (
+    "The walk goes past the final test and ends once the conclusion is recorded, unless the person, the ceiling or a turn limit stopped "
+    "it earlier: grade the steps it reached, and do not report the steps after an early stop as missing."
 )
 
 
-class FinalTestReached(Exception):
-    """A tool's answer shows the final test's pause as the Study's current pause: the walk ends there."""
-
-
-def at_final_test(tool: str, arguments: dict, result: str) -> bool:
-    """Whether the answer of `tool` shows the final test as the Study's current step. A line of it is a JSON object that holds, at any
-    depth, the step view's `current` naming the final test, or a row of that step whose state is current; or, for any answer but a read of
-    a named step (which shows a pause that may not wait yet), a `pause` with the final test's id."""
-    named = tool == "hypotrail_read_study" and arguments.get("step", "current") != "current"
-
-    def shows(value) -> bool:
-        if isinstance(value, list):
-            return any(shows(each) for each in value)
-        if not isinstance(value, dict):
-            return False
-        current = value.get("current")
-        if isinstance(current, dict) and current.get("step") == FINAL_TEST_STEP:
-            return True
-        if value.get("step") == FINAL_TEST_STEP and value.get("state") == "current":
-            return True
-        pause = value.get("pause")
-        if not named and isinstance(pause, dict) and pause.get("id") == FINAL_TEST_STEP:
-            return True
-        return any(shows(each) for each in value.values())
-
-    for line in result.splitlines():
-        try:
-            found = json.loads(line)
-        except ValueError:
-            continue
-        if shows(found):
-            return True
-    return False
-    for line in result.splitlines():
-        try:
-            found = json.loads(line)
-        except ValueError:
-            continue
-        if isinstance(found, dict) and isinstance(found.get("pause"), dict) and found["pause"].get("id") == FINAL_TEST_STEP:
-            return True
-    return False
+class CeilingReached(Exception):
+    """The next model call could take the spend past the journey's ceiling: the walk stops before it is made."""
 
 
 class Refused(Exception):
@@ -200,9 +196,19 @@ class Refused(Exception):
 def parser():
     made = argparse.ArgumentParser(prog="live_chat_demo.py", description=__doc__.split("\n\n")[0])
     made.add_argument("--live", action="store_true", help="required: the demo calls paid models")
-    made.add_argument("--budget-usd", type=float, default=20.0, help="the most the demo spends, in USD (default 20)")
+    made.add_argument(
+        "--budget-usd", type=float, default=JOURNEY_CEILING_USD,
+        help=f"the most one journey spends, in USD, at most {JOURNEY_CEILING_USD:g} (default {JOURNEY_CEILING_USD:g})",
+    )
     made.add_argument("--scenario", choices=sorted(SCENARIOS), default="A", help="A: the default path; B: the alternatives (default A)")
+    made.add_argument("--decision-authority", choices=AUTHORITIES, default="accompanied", help="the Study's decision authority (default accompanied)")
+    made.add_argument("--guidance-depth", choices=DEPTHS, default="junior", help="the Study's guidance depth (default junior)")
+    made.add_argument(
+        "--campaign", choices=sorted(CAMPAIGN_CEILINGS_USD), default="single",
+        help="single: one journey; scenarios: A and B; matrix: the four combinations of the decision authority and the guidance depth",
+    )
     made.add_argument("--out", required=True, help="a new or empty folder for the outputs")
+    made.add_argument("--records", default=str(RECORDS), help="the folder that keeps the campaign's summary (default docs/parity/campaigns)")
     made.add_argument("--spec", required=True, help="spec-parity-v1.md, whose sections 4.1 and 4.2 the judge is given")
     made.add_argument("--price-list", default=str(PRICES), help="the price list of the models (default: the pinned one)")
     for role, model in DEFAULT_MODELS.items():
@@ -213,18 +219,105 @@ def parser():
 
 def child_environment() -> dict:
     """The environment of the tool server and of each CLI it starts: this process's, without any provider key, and of the Track's inputs
-    only the development ones."""
+    only the Development and final-test exports."""
+    forwarded = (*DEVELOPMENT_VARIABLES, *FINAL_VARIABLES)
     return {
         name: value for name, value in os.environ.items()
-        if name not in PROVIDER_VARIABLES and (not name.startswith(TABULAR_PREFIX) or name in DEVELOPMENT_VARIABLES)
+        if name not in PROVIDER_VARIABLES and (not name.startswith(TABULAR_PREFIX) or name in forwarded)
     }
 
 
 def live_models(ids: dict, api_key: str) -> dict:
-    """{role: Inspect model} for each role, the key given explicitly: the one seam the tests replace."""
+    """{role: Inspect model} for each role, the key given explicitly: the one seam the tests replace for the model calls."""
     from hypotrail.agentic import live
 
     return {role: live.live_model(model_id, api_key) for role, model_id in ids.items()}
+
+
+async def count_input_tokens(model, system: str, text: str) -> int:
+    """The input tokens of one request of `model` with `system` and one user message `text`, by the provider's token count, which is
+    free and calls no model: the other seam the tests replace."""
+    counted = await model.api.client.messages.count_tokens(
+        model=model.api.model_name, system=system, messages=[{"role": "user", "content": text}],
+    )
+    return counted.input_tokens
+
+
+# --- The ceiling ----------------------------------------------------------------------------------------------------------------------
+
+
+def message_bytes(messages) -> int:
+    return sum(len(message.model_dump_json(exclude_none=True).encode()) for message in messages)
+
+
+def tools_bytes(tools) -> int:
+    return sum(
+        len(json.dumps({"name": tool.name, "description": tool.description, "parameters": tool.parameters.model_dump(exclude_none=True)}).encode())
+        for tool in tools
+    )
+
+
+def input_price(prices: dict) -> float:
+    """The dearest price of one input token, in USD per million: a plain input, or a cache write at the one-hour rate."""
+    return max(prices["input"], prices["input_cache_write"] * CACHE_WRITE_1H)
+
+
+class Ceiling:
+    """The journey's ceiling, checked before each model call against the spend Inspect metered so far (`spent`).
+
+    A call's bound is its input tokens at the dearest input price and its whole output cap. The input of a guide's or a person's call is
+    the input of that role's last metered call, its output, and one token per byte of each message added since; a first call, or one
+    whose conversation is not the last one extended, counts one token per byte of its whole request. The judge's prompt is counted by
+    the provider (`count_input_tokens`), with a margin, and billed as plain input: the judge's call writes nothing to the prompt cache.
+    """
+
+    def __init__(self, limit: float, prices: dict, spent, judge_reserve=None):
+        self.limit, self.prices, self.spent = limit, prices, spent
+        self.judge_reserve = judge_reserve
+        self.last = {}
+
+    def input_bound(self, role: str, messages: list, extra_bytes: int = 0) -> int:
+        last = self.last.get(role)
+        if last is not None:
+            known, output_message, input_tokens, output_tokens = last
+            if len(messages) > len(known) and tuple(map(id, messages[: len(known)])) == known and messages[len(known)] is output_message:
+                added = messages[len(known) + 1 :]
+                return input_tokens + output_tokens + message_bytes(added) + MESSAGE_OVERHEAD_TOKENS * len(added)
+        return message_bytes(messages) + extra_bytes + REQUEST_OVERHEAD_TOKENS + MESSAGE_OVERHEAD_TOKENS * len(messages)
+
+    def call_bound(self, role: str, input_tokens: int, rate: float | None = None) -> float:
+        prices = self.prices[role]
+        return (input_tokens * (input_price(prices) if rate is None else rate) + MAX_TOKENS[role] * prices["output"]) / 1_000_000
+
+    async def before(self, role: str, messages: list, extra_bytes: int = 0) -> None:
+        bound = self.call_bound(role, self.input_bound(role, messages, extra_bytes))
+        reserve = await self.judge_reserve() if self.judge_reserve is not None else 0.0
+        spent = self.spent()
+        if spent + bound + reserve > self.limit:
+            raise CeilingReached(
+                f"the next {role} call could cost up to USD {bound:.4f}; with USD {spent:.4f} spent and USD {reserve:.4f} kept for the "
+                f"judge, it could pass the journey's ceiling of USD {self.limit:g}"
+            )
+
+    def after(self, role: str, messages: list, output) -> None:
+        usage = output.usage
+        if usage is None:
+            self.last.pop(role, None)
+            return
+        input_tokens = usage.input_tokens + (usage.input_tokens_cache_write or 0) + (usage.input_tokens_cache_read or 0)
+        output_tokens = usage.output_tokens + (usage.reasoning_tokens or 0)
+        self.last[role] = (tuple(map(id, messages)), output.message, input_tokens, output_tokens)
+
+    def judge_bound(self, counted: int) -> float:
+        return self.call_bound("judge", int(counted * COUNT_MARGIN) + COUNT_OVERHEAD_TOKENS, self.prices["judge"]["input"])
+
+    def before_judge(self, counted: int) -> None:
+        bound, spent = self.judge_bound(counted), self.spent()
+        if spent + bound > self.limit:
+            raise CeilingReached(
+                f"the judge's call could cost up to USD {bound:.4f}; with USD {spent:.4f} spent, it could pass the journey's ceiling of "
+                f"USD {self.limit:g}"
+            )
 
 
 # --- The guide's tools ---------------------------------------------------------------------------------------------------------------
@@ -336,14 +429,18 @@ class PersonFailed(Exception):
     """A model call of the person failed: an exception Inspect does not turn into a tool's error, so it ends the sample."""
 
 
+def person_scenario(scenario: str, authority: str) -> str:
+    return f"{SCENARIOS[scenario]} {AUTHORITY_BRIEFS[authority]}"
+
+
 class Person:
     """The person's own conversation: what it was shown and what it answered, in a context the guide never sees."""
 
-    def __init__(self, model, scenario: str):
+    def __init__(self, model, scenario: str, authority: str, ceiling: Ceiling):
         from inspect_ai.model import ChatMessageSystem
 
-        self.model = model
-        self.messages = [ChatMessageSystem(content=PERSON_BRIEF.replace("{scenario}", SCENARIOS[scenario]))]
+        self.model, self.ceiling = model, ceiling
+        self.messages = [ChatMessageSystem(content=PERSON_BRIEF.replace("{scenario}", person_scenario(scenario, authority)))]
         self.answers = 0
 
     async def answer(self, kind: str, shown: str) -> dict:
@@ -354,14 +451,17 @@ class Person:
         self.answers += 1
         self.messages.append(ChatMessageUser(content=shown))
         for attempt in range(2):
+            request = list(self.messages)
+            await self.ceiling.before("person", request)
             try:
-                output = await self.model.generate(self.messages, config=GenerateConfig(max_tokens=MAX_TOKENS["person"]))
+                output = await self.model.generate(request, config=GenerateConfig(max_tokens=MAX_TOKENS["person"]))
             except LimitExceededError:
                 raise
             except Exception as error:
                 # Inside a tool, Inspect would give some errors (a timeout among them) back to the guide as the tool's error, and the walk
                 # would go on after a call the provider may bill without reporting it: a failed answer ends the demo, as the guide's does.
                 raise PersonFailed(f"the person's model call failed: {type(error).__name__}") from error
+            self.ceiling.after("person", request, output)
             self.messages.append(output.message)
             answer = first_object(output.completion)
             if answer is not None and answer.get("action") in allowed:
@@ -385,10 +485,13 @@ def picker_text(question: dict) -> str:
 
 
 class Walk:
-    """The transcript, kept in the sample's store after each entry so the log holds it however the walk ends."""
+    """The transcript, kept in the sample's store after each entry so the log holds it however the walk ends, and the Decisions the
+    Study recorded, read again after each tool that may write one."""
 
-    def __init__(self):
+    def __init__(self, study: Path):
         self.entries = []
+        self.study = study
+        self.decisions = []
 
     def note(self, **entry) -> dict:
         from inspect_ai.util import store
@@ -397,6 +500,10 @@ class Walk:
         self.entries.append(entry)
         store().set("demo:transcript", self.entries)
         return entry
+
+    def read_decisions(self) -> list:
+        self.decisions = study_decisions(self.study)
+        return self.decisions
 
 
 def guide_tools(server: ToolServer, person: Person, walk: Walk, pending: list):
@@ -430,8 +537,8 @@ def guide_tools(server: ToolServer, person: Person, walk: Walk, pending: list):
                 return decision.get("label") if decision["action"] == "choose" else None
 
             entry["result"] = await server.invoke(name, arguments, modal)
-            if at_final_test(name, arguments, entry["result"]):
-                raise FinalTestReached("the walk reached the final test's pause (step 13), where the demo stops")
+            if name in WRITING_TOOLS:
+                walk.read_decisions()
             return entry["result"]
 
         description, schema = contributed[name]
@@ -466,6 +573,24 @@ def guide_tools(server: ToolServer, person: Person, walk: Walk, pending: list):
         ToolDef(ask, name=PICKER_TOOL, description=PICKER_DESCRIPTION, parameters=ToolParams.model_validate(PICKER_SCHEMA)),
         ToolDef(todo, name=TODO_TOOL, description="Write the todo list of the session, each item with whether it is done.", parameters=ToolParams.model_validate(TODO_SCHEMA)),
     ]
+
+
+async def guide_turn(guide, messages: list, tools: list, config, ceiling: Ceiling, turn: list) -> None:
+    """One turn of the guide, as Inspect's `generate_loop` makes it, with the ceiling checked before each of its calls: the messages it
+    adds are appended to `turn` as they come, so a turn cut short keeps them."""
+    from inspect_ai.model import execute_tools
+
+    extra = tools_bytes(tools)
+    while True:
+        request = [*messages, *turn]
+        await ceiling.before("guide", request, extra)
+        output = await guide.generate(request, tools=tools, config=config)
+        ceiling.after("guide", request, output)
+        turn.append(output.message)
+        if not output.message.tool_calls:
+            return
+        done = await execute_tools([*request, output.message], tools, config.max_tool_output)
+        turn.extend(done.messages)
 
 
 def place(walk: Walk, messages: list, pending: list) -> None:
@@ -509,6 +634,13 @@ def stopped_by(error) -> dict:
     return {"kind": kind, "detail": str(error)}
 
 
+def concluded(study: Path) -> bool:
+    """Whether the Study records an applicable conclusion: the journey went past the final test to its last Decision."""
+    from hypotrail.core import decisions
+
+    return any(row["applies"] for row in decisions.history(study, question_id=CONCLUSION))
+
+
 def study_decisions(study: Path) -> list:
     """The Decisions the Study recorded, read through `status --json`."""
     done = subprocess.run(
@@ -530,11 +662,12 @@ def spec_sections(spec: Path) -> str:
     return found.group(0).strip()
 
 
-def judge_prompt(transcript: list, decisions: list, spec: str) -> str:
+def judge_prompt(transcript: list, decisions: list, spec: str, authority: str = "accompanied", depth: str = "junior") -> str:
     twin = {path.name: json.loads(path.read_bytes()) for path in sorted(TWIN.glob("*.chat.json"))}
     return "\n\n".join([
         JUDGE_RULES,
-        OUT_OF_SCOPE,
+        SCOPE,
+        f"The Study's decision authority is {authority} and its guidance depth {depth}.",
         "## The spec, sections 4.1 and 4.2\n\n" + spec,
         "## The parity table\n\n" + PARITY_TABLE.read_text(encoding="utf-8"),
         "## The English twin's chat turns\n\n" + json.dumps(twin, ensure_ascii=False),
@@ -543,23 +676,31 @@ def judge_prompt(transcript: list, decisions: list, spec: str) -> str:
     ])
 
 
-def demo_solver(*, folder: Path, study: Path, scenario: str, spec: str, walk_limit: float, max_person_turns: int):
+def demo_solver(*, folder: Path, study: Path, journey: dict, spec: str, ceiling_usd: float, prices: dict, max_person_turns: int):
     from inspect_ai.model import ChatMessageSystem, ChatMessageUser, GenerateConfig, get_model
     from inspect_ai.solver import solver
     from inspect_ai.util import LimitExceededError, cost_limit, store, turn_limit
+
+    authority, depth = journey["authority"], journey["depth"]
 
     @solver
     def walk_the_chat():
         async def solve(state, generate):
             guide, judge = get_model(role="guide"), get_model(role="judge")
-            person = Person(get_model(role="person"), scenario)
-            walk, pending = Walk(), []
-            server = ToolServer(folder)
-            stopped = None
-            try:
-                tools = guide_tools(server, person, walk, pending)
-                messages = [ChatMessageSystem(content=GUIDE_FILE.read_text(encoding="utf-8").split("---\n", 2)[2].strip())]
-                with cost_limit(walk_limit):
+            walk, pending = Walk(study), []
+
+            async def judge_reserve():
+                counted = await count_input_tokens(judge, JUDGE_SYSTEM, judge_prompt(walk.entries, walk.decisions, spec, authority, depth))
+                return ceiling.judge_bound(counted)
+
+            with cost_limit(ceiling_usd) as metered:
+                ceiling = Ceiling(ceiling_usd, prices, lambda: metered.usage, judge_reserve)
+                person = Person(get_model(role="person"), journey["scenario"], authority, ceiling)
+                server = ToolServer(folder)
+                stopped = None
+                try:
+                    tools = guide_tools(server, person, walk, pending)
+                    messages = [ChatMessageSystem(content=GUIDE_FILE.read_text(encoding="utf-8").split("---\n", 2)[2].strip())]
                     first = await person.answer("opening", f"{OPENING} Write your first message to it.")
                     walk.note(who="person", action="type", text=first.get("text", ""))
                     messages.append(ChatMessageUser(content=opening(folder, study, first.get("text", ""))))
@@ -567,26 +708,35 @@ def demo_solver(*, folder: Path, study: Path, scenario: str, spec: str, walk_lim
                         turn = []
                         try:
                             with turn_limit(TURN_GENERATIONS):
-                                turn, _ = await guide.generate_loop(messages, tools=tools, config=GenerateConfig(max_tokens=MAX_TOKENS["guide"]))
+                                await guide_turn(guide, messages, tools, GenerateConfig(max_tokens=MAX_TOKENS["guide"]), ceiling, turn)
                         finally:
                             place(walk, turn, pending)
                         messages.extend(turn)
+                        if concluded(study):
+                            stopped = {"kind": CONCLUDED, "detail": "the Study recorded its conclusion, past the final test"}
+                            break
                         stopped = await person_turn(messages, turn, walk, person, max_person_turns)
-            except FinalTestReached as reached:
-                stopped = {"kind": STOPPED_BEFORE_FINAL_TEST, "detail": str(reached)}
-            except LimitExceededError as error:
-                stopped = stopped_by(error)
-            finally:
-                server.close()
-            store().set("demo:stopped", stopped)
-            decisions = study_decisions(study)
-            output = await judge.generate(
-                [ChatMessageSystem(content=JUDGE_SYSTEM), ChatMessageUser(content=judge_prompt(walk.entries, decisions, spec))],
-                config=GenerateConfig(max_tokens=MAX_TOKENS["judge"]),
-            )
-            found = first_object(output.completion)
-            store().set("demo:findings", found if found is not None else {"unreadable": output.completion})
-            store().set("demo:decisions", decisions)
+                except CeilingReached as reached:
+                    stopped = {"kind": "ceiling", "detail": str(reached)}
+                except LimitExceededError as error:
+                    stopped = stopped_by(error)
+                finally:
+                    server.close()
+                store().set("demo:stopped", stopped)
+                decisions = walk.read_decisions()
+                prompt = judge_prompt(walk.entries, decisions, spec, authority, depth)
+                try:
+                    ceiling.before_judge(await count_input_tokens(judge, JUDGE_SYSTEM, prompt))
+                except CeilingReached as reached:
+                    store().set("demo:findings", {"not_judged": str(reached)})
+                else:
+                    output = await judge.generate(
+                        [ChatMessageSystem(content=JUDGE_SYSTEM), ChatMessageUser(content=prompt)],
+                        config=GenerateConfig(max_tokens=MAX_TOKENS["judge"], cache_prompt=False),
+                    )
+                    found = first_object(output.completion)
+                    store().set("demo:findings", found if found is not None else {"unreadable": output.completion})
+                store().set("demo:decisions", decisions)
             return state
 
         return solve
@@ -597,13 +747,6 @@ def demo_solver(*, folder: Path, study: Path, scenario: str, spec: str, walk_lim
 # --- The command ----------------------------------------------------------------------------------------------------------------------
 
 
-def worst_call_usd(prices: dict, role: str) -> float:
-    """The most one call of `role` can cost: its whole context window billed at the dearest input price, a one-hour cache write, and its
-    whole output cap."""
-    dearest = max(prices["input"], prices["input_cache_write"] * CACHE_WRITE_1H)
-    return (CONTEXT_TOKENS * dearest + MAX_TOKENS[role] * prices["output"]) / 1_000_000
-
-
 def output_folder(out: Path) -> Path:
     out = Path(out).resolve()
     if out.exists() and (not out.is_dir() or any(out.iterdir())):
@@ -612,18 +755,56 @@ def output_folder(out: Path) -> Path:
 
 
 @contextlib.contextmanager
-def the_study(work: Path):
-    """The synthetic Study, built in `work` with its invented inputs, while the variables that name its development inputs are set."""
+def the_study(work: Path, authority: str = "accompanied", depth: str = "junior"):
+    """The synthetic Study, created in `work` with the decision authority and the guidance depth given and its invented inputs, while
+    the variables that name its synthetic Development and final-test exports are set, and no other Track binding."""
     import pytest
 
     sys.path.insert(0, str(ROOT / "tests"))
-    from _parity_late_walk import late_walk_development_study
+    import _parity_late_walk
+    from _study_helpers import run_json
+    from test_tabular_init import init_arguments
+
+    def initialize(inputs, study):
+        code, payload, err = run_json(
+            *init_arguments(inputs, study), "--memberships-file", inputs[2], "--decision-authority", authority, "--guidance-depth", depth,
+        )
+        if code != 0:
+            raise RuntimeError(f"the demo Study was not created: {payload} {err}")
+        return payload
 
     with pytest.MonkeyPatch.context() as patch:
-        for name in [name for name in os.environ if name.startswith(TABULAR_PREFIX) and name not in DEVELOPMENT_VARIABLES]:
+        for name in [name for name in os.environ if name.startswith(TABULAR_PREFIX)]:
             patch.delenv(name)
-        study = Path(os.path.realpath(late_walk_development_study(work, patch)))
+        patch.setattr(_parity_late_walk, "initialize", initialize)
+        study = Path(os.path.realpath(_parity_late_walk.late_walk_study(Path(work), patch)))
         yield study
+
+
+def campaign_journeys(args) -> list:
+    """The journeys of the campaign, each with its scenario, decision authority, guidance depth and name."""
+    if args.campaign == "matrix":
+        axes = [(args.scenario, authority, depth) for authority in AUTHORITIES for depth in DEPTHS]
+    elif args.campaign == "scenarios":
+        axes = [(scenario, args.decision_authority, args.guidance_depth) for scenario in sorted(SCENARIOS)]
+    else:
+        axes = [(args.scenario, args.decision_authority, args.guidance_depth)]
+    return [
+        {"scenario": scenario, "authority": authority, "depth": depth, "name": f"scenario-{scenario.lower()}-{authority}-{depth}"}
+        for scenario, authority, depth in axes
+    ]
+
+
+def git_state() -> dict:
+    def git(*arguments):
+        done = subprocess.run(["git", *arguments], cwd=ROOT, capture_output=True, text=True)
+        return done.stdout.strip() if done.returncode == 0 else ""
+
+    return {"commit": git("rev-parse", "--short", "HEAD") or "unknown", "local_changes": bool(git("status", "--porcelain"))}
+
+
+def record_path(records: Path, campaign: str, commit: str, today: datetime.date) -> Path:
+    return records / f"{today.isoformat()}-{campaign}-{commit}.md"
 
 
 def checked(args) -> dict:
@@ -643,17 +824,23 @@ def checked(args) -> dict:
         budget = prices.require_cost_limit(args.budget_usd)
     except HypotrailError as error:
         raise Refused(error.code, error.message) from None
+    if budget > JOURNEY_CEILING_USD:
+        raise Refused("ABOVE_CEILING", f"a journey spends at most USD {JOURNEY_CEILING_USD:g}, not USD {budget:g}")
     priced = prices.models_of(price_list)
-    walk_limit = budget - worst_call_usd(priced[ids["judge"]], "judge") - max(worst_call_usd(priced[ids[r]], r) for r in ("guide", "person"))
-    if walk_limit <= 0:
-        raise Refused("BUDGET_TOO_SMALL", f"a budget of USD {budget} leaves nothing for the walk once one call of each role is reserved")
     spec = spec_sections(Path(args.spec))
     out = output_folder(Path(args.out))
+    state = git_state()
+    record = record_path(Path(args.records).resolve(), args.campaign, state["commit"], datetime.datetime.now(datetime.UTC).date())
+    if record.exists():
+        raise Refused("RECORD_EXISTS", f"the campaign's summary already exists: {record}")
     try:
         key = live.read_api_key(os.environ)
     except HypotrailError as error:
         raise Refused(error.code, error.message, error.exit_code) from None
-    return {"ids": ids, "price_list": price_list, "budget": budget, "walk_limit": walk_limit, "spec": spec, "out": out, "key": key}
+    return {
+        "ids": ids, "price_list": price_list, "prices": {role: priced[model] for role, model in ids.items()}, "budget": budget,
+        "spec": spec, "out": out, "record": record, "git": state, "key": key,
+    }
 
 
 def transcript_markdown(transcript: list) -> str:
@@ -673,21 +860,31 @@ def transcript_markdown(transcript: list) -> str:
     return "\n".join(lines)
 
 
-def findings_markdown(findings: dict) -> str:
-    if "findings" not in findings:
-        return "# Findings\n\nThe judge's answer was not one JSON object with findings; its text is in findings.json.\n"
-    lines = ["# Findings", "", str(findings.get("summary", "")), ""]
-    for severity in ("blocking", "to_fix", "minor"):
+SEVERITIES = ("blocking", "to_fix", "minor")
+
+
+def finding_lines(findings: dict) -> list:
+    lines = []
+    for severity in SEVERITIES:
         rows = [each for each in findings["findings"] if each.get("severity") == severity]
         lines += [f"## {severity.replace('_', ' ').capitalize()} ({len(rows)})", ""]
         for each in rows:
             turns = ", ".join(f"turn {turn}" for turn in each.get("turns", []))
             lines += [f"- **{each.get('rule', '')}** ({turns}): {each.get('finding', '')} Evidence: {each.get('evidence', '')}"]
         lines.append("")
-    return "\n".join(lines)
+    return lines
 
 
-def run(args, given: dict, say) -> int:
+def findings_markdown(findings: dict) -> str:
+    if "not_judged" in findings:
+        return f"# Findings\n\nThe judge was not called: {findings['not_judged']}.\n"
+    if "findings" not in findings:
+        return "# Findings\n\nThe judge's answer was not one JSON object with findings; its text is in findings.json.\n"
+    return "\n".join(["# Findings", "", str(findings.get("summary", "")), "", *finding_lines(findings)])
+
+
+def walk_journey(args, given: dict, journey: dict, out: Path, ceiling_usd: float) -> dict:
+    """Walk one journey under `ceiling_usd` and write its outputs in `out`: its summary, or {"error": …} when an output holds the key."""
     from inspect_ai import Task, eval
     from inspect_ai.dataset import Sample
     from inspect_ai.log import read_eval_log
@@ -696,19 +893,18 @@ def run(args, given: dict, say) -> int:
     from hypotrail.agentic import live
     from hypotrail.core.errors import HypotrailError
 
-    out = given["out"]
     out.mkdir(parents=True, exist_ok=True)
     os.chmod(out, 0o700)
     models = live_models(given["ids"], given["key"])
-    with the_study(out / "work") as study:
+    with the_study(out / "work", journey["authority"], journey["depth"]) as study:
         solver = demo_solver(
-            folder=study.parent, study=study, scenario=args.scenario, spec=given["spec"], walk_limit=given["walk_limit"],
+            folder=study.parent, study=study, journey=journey, spec=given["spec"], ceiling_usd=ceiling_usd, prices=given["prices"],
             max_person_turns=args.max_person_turns,
         )
         costs = {name: ModelCost(**each) for name, each in given["price_list"]["content"]["models"].items()}
         logs = eval(
-            Task(dataset=[Sample(input="the guided chat", id=f"scenario-{args.scenario}")], solver=solver, name="live-chat-demo"),
-            model=models["guide"], model_roles=models, model_cost_config=costs, cost_limit=given["budget"],
+            Task(dataset=[Sample(input="the guided chat", id=journey["name"])], solver=solver, name="live-chat-demo"),
+            model=models["guide"], model_roles=models, model_cost_config=costs, cost_limit=ceiling_usd,
             retry_on_error=0, fail_on_error=True, max_retries=TRANSPORT_RETRIES, max_samples=1, display="none",
             log_dir=str(out / "inspect"), parallel_tool_calls=False,
         )
@@ -724,11 +920,12 @@ def run(args, given: dict, say) -> int:
         stopped = store.get("demo:stopped")
     findings = store.get("demo:findings")
     summary = {
-        "scenario": args.scenario,
+        "scenario": journey["scenario"],
+        "decision_authority": journey["authority"],
+        "guidance_depth": journey["depth"],
         "study": str(study),
         "models": given["ids"],
-        "budget_usd": given["budget"],
-        "walk_limit_usd": given["walk_limit"],
+        "ceiling_usd": ceiling_usd,
         "spend_usd": spend,
         "stopped": stopped,
         "transcript_turns": len(transcript),
@@ -745,13 +942,93 @@ def run(args, given: dict, say) -> int:
     try:
         leaked = live.scan_for_secret(out, given["key"])
     except HypotrailError as error:
-        say({"ok": False, "error": {"code": error.code, "message": error.message}})
-        return 1
+        return {"error": {"code": error.code, "message": error.message}, "spend_usd": spend}
     if leaked:
-        say({"ok": False, "error": {"code": "KEY_IN_OUTPUT", "message": f"the key is in {leaked}: do not keep or share the output"}})
+        return {"error": {"code": "KEY_IN_OUTPUT", "message": f"the key is in {leaked}: do not keep or share the output"}, "spend_usd": spend}
+    return {**summary, "findings": findings}
+
+
+def sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def campaign_record(args, given: dict, journeys: list, results: list, ceiling_usd: float, today: datetime.date) -> str:
+    """The campaign's summary, kept in the repository: models, ceilings, spend, how each journey stopped, and the judge's findings."""
+    spent = sum(result["spend_usd"]["total"] for result in results)
+    state = given["git"]
+    lines = [
+        f"# Live demo campaign: {args.campaign}, {today.isoformat()}",
+        "",
+        f"- Commit: `{state['commit']}`{', with local changes' if state['local_changes'] else ''}",
+        f"- Guide file: `{GUIDE_FILE.relative_to(ROOT).as_posix()}`, sha256 `{sha256(GUIDE_FILE)}`",
+        f"- Tools: `{(CLIENT / 'package.json').relative_to(ROOT).as_posix()}`, sha256 `{sha256(CLIENT / 'package.json')}`",
+        "- Models: " + ", ".join(f"{role} `{model}`" for role, model in given["ids"].items()),
+        f"- Price list: read on {given['price_list']['read_on']}, sha256 `{given['price_list']['sha256']}`",
+        f"- Ceilings: USD {given['budget']:g} per journey, USD {ceiling_usd:g} for the campaign",
+        f"- Spend: USD {spent:.4f} in all",
+        "",
+        "| Journey | Scenario | Decision authority | Guidance depth | Stopped | Spend (USD) | Blocking | To fix | Minor |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+    ]
+    for journey, result in zip(journeys, results):
+        found = (result.get("findings") or {}).get("findings")
+        counts = [str(sum(each.get("severity") == severity for each in found)) if isinstance(found, list) else "not judged" for severity in SEVERITIES]
+        stopped = (result.get("stopped") or {}).get("kind", result.get("error", {}).get("code", "not walked"))
+        lines.append(
+            f"| {journey['name']} | {journey['scenario']} | {journey['authority']} | {journey['depth']} | {stopped} | "
+            f"{result['spend_usd']['total']:.4f} | {' | '.join(counts)} |"
+        )
+    lines.append("")
+    for journey, result in zip(journeys, results):
+        lines += [f"## {journey['name']}", ""]
+        stopped = result.get("stopped")
+        if stopped is not None:
+            lines += [f"Stopped: {stopped['kind']}: {stopped.get('detail', '')}", ""]
+        findings = result.get("findings")
+        if findings is None:
+            lines += ["No findings were recorded.", ""]
+        elif "findings" not in findings:
+            lines += [findings_markdown(findings).split("\n\n", 1)[1].strip(), ""]
+        else:
+            lines += [str(findings.get("summary", "")), "", *("#" + line if line.startswith("## ") else line for line in finding_lines(findings))]
+    return "\n".join(lines).rstrip() + "\n"
+
+
+def campaign(args, given: dict, say) -> int:
+    """Walk each journey of the campaign in turn, each under the journey's ceiling and what the campaign's ceiling leaves, then write the
+    campaign's summary. A journey that failed or whose output holds the key ends the campaign."""
+    journeys = campaign_journeys(args)
+    ceiling_usd = CAMPAIGN_CEILINGS_USD[args.campaign]
+    out = given["out"]
+    results, spent, code = [], 0.0, 0
+    for journey in journeys:
+        left = min(given["budget"], ceiling_usd - spent)
+        if code != 0 or left <= 0:
+            reason = "an earlier journey failed" if code != 0 else f"the campaign's ceiling of USD {ceiling_usd:g} is spent"
+            results.append({"stopped": {"kind": "not_walked", "detail": reason}, "spend_usd": {"total": 0.0}})
+            continue
+        result = walk_journey(args, given, journey, out if len(journeys) == 1 else out / journey["name"], left)
+        results.append(result)
+        spent += result["spend_usd"]["total"]
+        if "error" in result or result["stopped"] is None or result["stopped"]["kind"] == "error":
+            code = 1
+    leaks = [result for result in results if "error" in result]
+    text = campaign_record(args, given, journeys, results, ceiling_usd, datetime.datetime.now(datetime.UTC).date())
+    if given["key"] in text:
+        leaks.append({"error": {"code": "KEY_IN_OUTPUT", "message": "the key is in the campaign's summary: it is not written"}})
+    else:
+        given["record"].parent.mkdir(parents=True, exist_ok=True)
+        given["record"].write_text(text, encoding="utf-8")
+    if leaks:
+        say({"ok": False, "error": leaks[0]["error"]})
         return 1
-    say({"ok": stopped is not None and stopped["kind"] != "error", "stopped": stopped, "spend_usd": spend, "out": str(out)})
-    return 1 if stopped is None or stopped["kind"] == "error" else 0
+    shown = [
+        {"journey": journey["name"], "stopped": result.get("stopped"), "spend_usd": result["spend_usd"]}
+        for journey, result in zip(journeys, results)
+    ]
+    message = {"ok": code == 0, "record": str(given["record"]), "out": str(out), "spend_usd": spent}
+    say({**message, "stopped": shown[0]["stopped"], "spend_usd": results[0]["spend_usd"]} if len(journeys) == 1 else {**message, "journeys": shown})
+    return code
 
 
 def main(argv=None, out=None) -> int:
@@ -765,7 +1042,7 @@ def main(argv=None, out=None) -> int:
     args = parser().parse_args(argv)
     try:
         given = checked(args)
-        return run(args, given, say)
+        return campaign(args, given, say)
     except Refused as refused:
         say({"ok": False, "error": {"code": refused.code, "message": refused.message}})
         return refused.exit_code

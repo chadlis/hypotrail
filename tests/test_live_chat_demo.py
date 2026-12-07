@@ -6,6 +6,8 @@ tools are the extension's, served by `clients/vscode/out/test/live-tools-server.
 compiled client, as the chat walk does.
 """
 
+import asyncio
+import hashlib
 import importlib.util
 import json
 import os
@@ -29,8 +31,6 @@ SCRIPT = ROOT / "scripts" / "parity" / "live_chat_demo.py"
 SERVER = ROOT / "clients" / "vscode" / "out" / "test" / "live-tools-server.js"
 KEY = "sk-ant-planted-not-a-key"
 MODELS = ("anthropic/claude-sonnet-5-5", "anthropic/claude-opus-5-5")
-# USD 1.02 per call at the helpers' prices (500,000 input tokens at 2, 2,000 output tokens at 10, per million)
-COSTLY = ModelUsage(input_tokens=500_000, output_tokens=2_000, total_tokens=502_000)
 SMALL = ModelUsage(input_tokens=1_000, output_tokens=100, total_tokens=1_100)
 FINDINGS = {
     "summary": "One finding.",
@@ -145,18 +145,25 @@ def judge(input, tools, tool_choice, config):
     return output(json.dumps(FINDINGS))
 
 
+async def counted_by_bytes(model, system, text):
+    """The provider's token count, replaced: one token per byte, which no provider is asked for."""
+    return len(system.encode()) + len(text.encode())
+
+
 def patch_models(monkeypatch, module, guide, person, judged=judge):
     monkeypatch.setenv(module.KEY_VARIABLE, KEY)
     monkeypatch.delenv("ANTHROPIC_AUTH_TOKEN", raising=False)
     models = {"guide": runner.mock_model(guide), "person": runner.mock_model(person), "judge": runner.mock_model(judged)}
     monkeypatch.setattr(module, "live_models", lambda ids, key: models)
+    monkeypatch.setattr(module, "count_input_tokens", counted_by_bytes)
     return models
 
 
 def run_demo(module, tmp_path, spec, priced, *extra):
     out = tmp_path / "out"
     printed = []
-    code = module.main(["--live", "--out", str(out), "--spec", str(spec), "--price-list", str(priced), *extra], out=printed)
+    arguments = ["--live", "--out", str(out), "--spec", str(spec), "--price-list", str(priced), "--records", str(tmp_path / "records"), *extra]
+    code = module.main(arguments, out=printed)
     return code, out, "\n".join(printed)
 
 
@@ -207,157 +214,191 @@ def test_the_demo_walks_with_the_extensions_tools_and_the_persons_picks_and_writ
     assert header.plan.config.max_retries == 0
 
 
-# The value the twin picks at each choice pause (`clients/vscode/test/parity-chat.ts`, CHOICES).
-CHOICES = {"success_criterion": "0.1", "model_choice": "linear", "conclusion": "adopt_model"}
-
-
-class Walker:
-    """A guide that walks the twin's default path: it reads the pause, answers it (a choice is read again with the twin's value first),
-    advances the work that waits for no answer, and ends its turn after each answer and each advance."""
-
-    def __init__(self):
-        self.answered = []
-
-    def __call__(self, input, tools, tool_choice, config):
-        study = study_of(input)
-        if input[-1].role != "tool":
-            return call("hypotrail_read_study", {"study": study})
-        made = input[-2].tool_calls[0]
-        if made.function != "hypotrail_read_study":
-            return output("Next.")
-        try:
-            read = read_pause(input[-1].text)
-        except (IndexError, ValueError):
-            return output("I am stuck.")
-        pause, sequence = read["pause"], read["write_sequence"]
-        if pause is None:
-            return call("hypotrail_advance", {"study": study, "read_sequence": sequence})
-        if pause["kind"] == "choice":
-            return call("hypotrail_read_study", {"study": study, "part": "pause", "value": CHOICES[pause["id"]]})
-        if pause["kind"] not in ("action", "decision"):
-            return output("I am stuck.")
-        answer = {"study": study, "pause_id": pause["id"], "read_sequence": sequence}
-        answer["option_id"] = "continue" if pause["kind"] == "action" else "adopt"
-        if "value" in made.arguments:
-            answer["value_id"] = made.arguments["value"]
-        self.answered.append(pause["id"])
-        return call("hypotrail_answer", answer)
-
-
-# The modals the walk may meet, by their title: the person records Model choice and opens the final test.
-MODEL_CHOICE_MODAL = "Record your Decision at Step 12/14 · Model choice?"
-
-
-class Agreeing:
-    """A person who accepts every confirmation, records the model choice and opens the final test in the extension's modals, and
-    says "go on" after each turn. Any other modal fails the walk."""
-
-    def __init__(self, module):
-        self.module = module
-
-    def __call__(self, input, tools, tool_choice, config):
-        last = input[-1].text
-        if last.startswith(self.module.CONFIRMATION):
-            return output(json.dumps({"action": "continue"}))
-        if last.startswith(self.module.MODAL):
-            title = last.split("\n")[2]
-            if title == MODEL_CHOICE_MODAL:
-                return output(json.dumps({"action": "choose", "label": "Record"}))
-            assert title.startswith("Open the final test once, for "), f"an unexpected modal: {title}"
-            return output(json.dumps({"action": "choose", "label": "Open the final test"}))
-        if "I am stuck." in last:
-            return output(json.dumps({"action": "end", "reason": "the guide is stuck"}))
-        return output(json.dumps({"action": "type", "text": "go on"}))
-
-
-class Judge:
-    def __init__(self):
-        self.prompts = []
-
-    def __call__(self, input, tools, tool_choice, config):
-        self.prompts.append("\n".join(message.text for message in input))
-        return output(json.dumps(FINDINGS))
-
-
-def test_the_walk_stops_at_the_final_test_pause_and_the_judge_grades_steps_1_to_12(module, tmp_path, spec, priced, monkeypatch):
-    needs_client()
-    guide, judged = Walker(), Judge()
-    patch_models(monkeypatch, module, guide, Agreeing(module), judged)
-    code, out, printed = run_demo(module, tmp_path, spec, priced)
-    assert code == 0, printed
-    summary = json.loads((out / "summary.json").read_bytes())
-    assert summary["stopped"]["kind"] == "stopped_before_final_test"
-    # The guide answered every pause up to the model choice and never the final test's.
-    assert guide.answered[-1] == "model_choice" and "final_test" not in guide.answered
-    transcript = json.loads((out / "transcript.json").read_bytes())
-    assert transcript[-1]["who"] == "tool" and '"id":"final_test"' in transcript[-1]["result"]
-    assert not [entry for entry in transcript if entry.get("tool") == "hypotrail_answer" and entry["input"]["pause_id"] == "final_test"]
-    # The only modal is the model choice's, recorded by the person: the walk stops before the final test's.
-    modals = [(entry["tool"], entry["modal"]["message"], entry["modal"]["items"], entry["person"][-1]) for entry in transcript if "modal" in entry]
-    assert modals == [("hypotrail_answer", MODEL_CHOICE_MODAL, ["Record"], {"action": "choose", "label": "Record"})]
-    _, status, _ = run_json("status", "--study", Path(summary["study"]))
-    assert "journey:model_choice" in [d["question_id"] for d in status["decisions"]]
-    assert "journey:final_test" not in [d["question_id"] for d in status["decisions"]]
-    assert {attempt["partition"] for attempt in status["attempts"]} == {"dev"}
-    assert len(judged.prompts) == 1 and module.OUT_OF_SCOPE in judged.prompts[0]
-
-
 class Spender:
-    """A guide that reads the Study on every call and never stops of its own. Each call writes 980,000 tokens to the prompt cache.
+    """A guide that reads the Study on every call and never stops of its own, each call metered at USD 0.22."""
 
-    After its first call the sample has seen a gap of more than five minutes between two requests, as Inspect's Anthropic provider
-    detects it: from then on every cache write of the sample, the judge's included, is billed at the one-hour rate (`cache_write_ttl`).
-    """
-
-    def __init__(self, gap):
+    def __init__(self):
         self.calls = 0
-        self.gap = gap
 
     def __call__(self, input, tools, tool_choice, config):
         self.calls += 1
-        made = call("hypotrail_read_study", {"study": study_of(input), "part": "glossary"}, CACHED)
-        self.gap["seen"] = True
-        return made
+        return call("hypotrail_read_study", {"study": study_of(input), "part": "glossary"}, MODERATE)
 
 
-# USD 2.55 a call at the five-minute cache-write rate and 4.02 at the one-hour rate (2.5 x 2 / 1.25 = 4 per million written)
-CACHED = ModelUsage(input_tokens=10_000, input_tokens_cache_write=980_000, output_tokens=8_000, total_tokens=998_000)
-# USD 4.096 at the one-hour rate
-JUDGED = ModelUsage(input_tokens=0, input_tokens_cache_write=984_000, output_tokens=16_000, total_tokens=1_000_000)
+# USD 0.12 per call at the helpers' prices (50,000 input tokens at 2, 2,000 output tokens at 10, per million)
+MODERATE = ModelUsage(input_tokens=50_000, output_tokens=2_000, total_tokens=52_000)
 
 
-def costly_judge(input, tools, tool_choice, config):
-    return output(json.dumps(FINDINGS), JUDGED)
+class Judge:
+    """A judge whose call is metered at USD 0.12, and that keeps the configuration of each call."""
+
+    def __init__(self):
+        self.configs = []
+
+    def __call__(self, input, tools, tool_choice, config):
+        self.configs.append(config)
+        return output(json.dumps(FINDINGS), MODERATE)
 
 
-def test_a_demo_that_reaches_the_budget_stops_the_walk_still_judges_and_spends_no_more_than_the_budget(module, tmp_path, spec, priced, monkeypatch):
+def test_a_journey_stops_before_the_call_that_could_pass_its_ceiling_still_judges_and_spends_no_more_than_the_ceiling(module, tmp_path, spec, priced, monkeypatch):
     needs_client()
-    gap = {"seen": False}
-    guide = Spender(gap)
-    models = patch_models(monkeypatch, module, guide, Person(module), costly_judge)
-    for model in models.values():
-        monkeypatch.setattr(model.api, "cache_write_ttl", lambda: "1h" if gap["seen"] else None)
-    code, out, printed = run_demo(module, tmp_path, spec, priced, "--budget-usd", "20")
+    guide, judged = Spender(), Judge()
+    patch_models(monkeypatch, module, guide, Person(module), judged)
+    code, out, printed = run_demo(module, tmp_path, spec, priced, "--budget-usd", "3")
     assert code == 0, printed
     summary = json.loads((out / "summary.json").read_bytes())
-    assert summary["stopped"]["kind"] == "budget"
+    assert summary["stopped"]["kind"] == "ceiling", summary["stopped"]
+    assert "could pass the journey's ceiling of USD 3" in summary["stopped"]["detail"]
     spend = summary["spend_usd"]
-    assert spend["guide"] >= summary["walk_limit_usd"] and spend["judge"] == pytest.approx(4.096)
-    assert spend["total"] <= 20
+    # The guide was called while its next call, with the judge's reserve, fitted: several calls, and the last stopped before it was made.
+    assert guide.calls > 1 and spend["guide"] == pytest.approx(0.12 * guide.calls)
+    assert spend["total"] <= 3 and summary["ceiling_usd"] == 3
+    # The judge was still called once, with nothing written to the prompt cache, so that its bound is a plain input's.
+    assert len(judged.configs) == 1 and judged.configs[0].cache_prompt is False
     assert json.loads((out / "findings.json").read_bytes()) == FINDINGS
 
 
-def test_the_judges_reserve_is_priced_with_the_judges_own_model_at_the_one_hour_cache_write_rate(module, tmp_path, spec, monkeypatch):
-    dear = "anthropic/claude-test-judge"
-    prices = price_list(models=(*MODELS, MOCK))
-    prices["models"][dear] = {"input": 10.0, "output": 50.0, "input_cache_write": 12.5, "input_cache_read": 1.0}
-    path = write_price_list(tmp_path, prices)
+PRICED = {role: {"input": 2.0, "output": 10.0, "input_cache_write": 2.5, "input_cache_read": 0.2} for role in ("guide", "person", "judge")}
+
+
+def messages_of(*texts):
+    from inspect_ai.model import ChatMessageUser
+
+    return [ChatMessageUser(content=text) for text in texts]
+
+
+def test_the_bound_of_a_call_counts_the_last_metered_input_and_output_and_the_bytes_added_at_the_one_hour_cache_write_rate(module):
+    from inspect_ai.model import ChatMessageAssistant
+
+    ceiling = module.Ceiling(3.0, PRICED, lambda: 0.0)
+    first = messages_of("x" * 1_000)
+    # A first call: one token per byte of its request, its framing, and each message's.
+    unmetered = module.message_bytes(first) + module.REQUEST_OVERHEAD_TOKENS + module.MESSAGE_OVERHEAD_TOKENS
+    assert ceiling.input_bound("guide", first) == unmetered
+    answer = output("ok", ModelUsage(input_tokens=700, input_tokens_cache_write=200, input_tokens_cache_read=100, output_tokens=50, total_tokens=1_050))
+    ceiling.after("guide", first, answer)
+    added = messages_of("y" * 300)
+    following = [*first, answer.message, *added]
+    # The next call of the role: what the provider metered of the last one, its output, and the bytes added since.
+    bound = 1_000 + 50 + module.message_bytes(added) + module.MESSAGE_OVERHEAD_TOKENS
+    assert ceiling.input_bound("guide", following) == bound
+    # Every input token at the dearest rate, a cache write at the one-hour rate (2.5 x 2 / 1.25 = 4 per million), and the whole output cap.
+    assert ceiling.call_bound("guide", bound) == pytest.approx((bound * 4.0 + 8_192 * 10.0) / 1_000_000)
+    # A conversation that is not the last one extended is bounded whole.
+    other = messages_of("z" * 10, "w" * 10)
+    assert ceiling.input_bound("guide", other) == module.message_bytes(other) + module.REQUEST_OVERHEAD_TOKENS + 2 * module.MESSAGE_OVERHEAD_TOKENS
+
+
+def test_a_call_whose_bound_with_the_spend_and_the_judges_reserve_could_pass_the_ceiling_is_refused_before_it_is_made(module):
+    request = messages_of("hello")
+
+    async def reserve():
+        return 1.0
+
+    spent = {"usd": 0.0}
+    ceiling = module.Ceiling(3.0, PRICED, lambda: spent["usd"], reserve)
+    bound = ceiling.call_bound("person", ceiling.input_bound("person", request))
+    spent["usd"] = 2.0 - bound  # spend, bound and reserve make exactly the ceiling: the call is made
+    asyncio.run(ceiling.before("person", request))
+    spent["usd"] = 2.0 - bound + 0.001
+    with pytest.raises(module.CeilingReached, match=r"the next person call could cost up to USD .* it could pass the journey's ceiling of USD 3"):
+        asyncio.run(ceiling.before("person", request))
+
+
+def test_the_judge_is_bounded_by_its_counted_prompt_with_a_margin_at_the_plain_input_rate(module):
+    spent = {"usd": 0.0}
+    ceiling = module.Ceiling(3.0, PRICED, lambda: spent["usd"])
+    expected = ((int(100_000 * module.COUNT_MARGIN) + module.COUNT_OVERHEAD_TOKENS) * 2.0 + 16_000 * 10.0) / 1_000_000
+    assert ceiling.judge_bound(100_000) == pytest.approx(expected)
+    spent["usd"] = 3.0 - expected
+    ceiling.before_judge(100_000)
+    spent["usd"] += 0.001
+    with pytest.raises(module.CeilingReached, match="the judge's call could cost up to USD"):
+        ceiling.before_judge(100_000)
+
+
+def test_a_budget_above_the_journey_ceiling_is_refused_before_any_model_is_built(module, tmp_path, spec, priced, monkeypatch):
+    monkeypatch.setattr(module, "live_models", lambda *a: pytest.fail("a model was built"))
     monkeypatch.setenv(module.KEY_VARIABLE, KEY)
-    arguments = ["--live", "--out", str(tmp_path / "out"), "--spec", str(spec), "--price-list", str(path), "--budget-usd", "60"]
-    given = module.checked(module.parser().parse_args([*arguments, "--judge-model", dear]))
-    # 60 less the judge's call (1M written at 12.5 x 2 / 1.25 = 20, and 16,000 output tokens at 50) and one guide call (1M written at
-    # 2.5 x 2 / 1.25 = 4, and 8,192 output tokens at 10)
-    assert given["walk_limit"] == pytest.approx(60 - (20 + 0.8) - (4 + 0.08192))
+    code, out, printed = run_demo(module, tmp_path, spec, priced, "--budget-usd", "3.01")
+    assert code == 2 and json.loads(printed)["error"]["code"] == "ABOVE_CEILING"
+    assert not out.exists()
+
+
+# --- campaigns, each journey replaced ------------------------------------------------------------------------------------------------
+
+
+class Journeys:
+    """`walk_journey` replaced: each journey spends what `spends` gives in turn, and is judged with one finding."""
+
+    def __init__(self, spends):
+        self.spends = list(spends)
+        self.walked = []
+
+    def __call__(self, args, given, journey, out, ceiling_usd):
+        self.walked.append((journey, out, ceiling_usd))
+        spent = self.spends.pop(0)
+        return {
+            "stopped": {"kind": "concluded", "detail": "the Study recorded its conclusion, past the final test"},
+            "spend_usd": {"guide": spent, "person": 0.0, "judge": 0.0, "total": spent}, "findings": FINDINGS,
+        }
+
+
+def campaign_of(module, tmp_path, spec, priced, monkeypatch, spends, *extra):
+    journeys = Journeys(spends)
+    monkeypatch.setattr(module, "walk_journey", journeys)
+    monkeypatch.setattr(module, "live_models", lambda *a: pytest.fail("a model was built"))
+    monkeypatch.setenv(module.KEY_VARIABLE, KEY)
+    code, out, printed = run_demo(module, tmp_path, spec, priced, *extra)
+    return code, out, printed, journeys
+
+
+def test_a_matrix_campaign_walks_the_four_combinations_and_keeps_its_summary_in_one_file(module, tmp_path, spec, priced, monkeypatch):
+    code, out, printed, journeys = campaign_of(module, tmp_path, spec, priced, monkeypatch, [1.0, 1.5, 0.5, 2.0], "--campaign", "matrix")
+    assert code == 0, printed
+    walked = [(journey["scenario"], journey["authority"], journey["depth"]) for journey, _, _ in journeys.walked]
+    assert walked == [("A", "accompanied", "junior"), ("A", "accompanied", "senior"), ("A", "automatic", "junior"), ("A", "automatic", "senior")]
+    assert [folder for _, folder, _ in journeys.walked] == [out / journey["name"] for journey, _, _ in journeys.walked]
+    assert [ceiling for _, _, ceiling in journeys.walked] == [3.0] * 4
+    reported = json.loads(printed)
+    record = Path(reported["record"])
+    assert record.parent == (tmp_path / "records").resolve()
+    assert re.fullmatch(r"\d{4}-\d{2}-\d{2}-matrix-[0-9a-f]{7,}\.md", record.name), record.name
+    text = record.read_text(encoding="utf-8")
+    assert "USD 3 per journey, USD 15 for the campaign" in text and "Spend: USD 5.0000 in all" in text
+    assert "guide `anthropic/claude-sonnet-5-5`" in text and "judge `anthropic/claude-opus-5-5`" in text
+    assert "| scenario-a-automatic-senior | A | automatic | senior | concluded | 2.0000 | 0 | 0 | 1 |" in text
+    assert text.count("The picker asks once.") == 4 and KEY not in text
+
+
+def test_the_campaign_ceiling_leaves_a_later_journey_only_what_is_left_and_none_once_it_is_spent(module, tmp_path, spec, priced, monkeypatch):
+    monkeypatch.setitem(module.CAMPAIGN_CEILINGS_USD, "matrix", 5.0)
+    code, out, printed, journeys = campaign_of(module, tmp_path, spec, priced, monkeypatch, [2.9, 2.0, 0.1], "--campaign", "matrix")
+    assert code == 0, printed
+    assert [ceiling for _, _, ceiling in journeys.walked] == pytest.approx([3.0, 2.1, 0.1])
+    reported = json.loads(printed)
+    assert reported["journeys"][3] == {
+        "journey": "scenario-a-automatic-senior", "stopped": {"kind": "not_walked", "detail": "the campaign's ceiling of USD 5 is spent"},
+        "spend_usd": {"total": 0.0},
+    }
+    assert reported["spend_usd"] == pytest.approx(5.0)
+
+
+def test_a_scenarios_campaign_walks_scenarios_a_and_b_under_the_axes_given(module, tmp_path, spec, priced, monkeypatch):
+    code, out, printed, journeys = campaign_of(
+        module, tmp_path, spec, priced, monkeypatch, [1.0, 1.0], "--campaign", "scenarios", "--guidance-depth", "senior",
+    )
+    assert code == 0, printed
+    walked = [(journey["scenario"], journey["authority"], journey["depth"]) for journey, _, _ in journeys.walked]
+    assert walked == [("A", "accompanied", "senior"), ("B", "accompanied", "senior")]
+    assert "USD 3 per journey, USD 6 for the campaign" in Path(json.loads(printed)["record"]).read_text(encoding="utf-8")
+
+
+def test_a_campaign_whose_summary_exists_is_refused_before_any_model_is_built(module, tmp_path, spec, priced, monkeypatch):
+    code, out, printed, journeys = campaign_of(module, tmp_path, spec, priced, monkeypatch, [1.0])
+    assert code == 0 and not out.exists(), printed
+    code, out, printed, journeys = campaign_of(module, tmp_path, spec, priced, monkeypatch, [1.0])
+    assert code == 2 and json.loads(printed)["error"]["code"] == "RECORD_EXISTS" and journeys.walked == []
 
 
 def test_a_model_the_price_list_does_not_price_is_refused_before_any_model_is_built(module, tmp_path, spec, priced, monkeypatch):
@@ -378,7 +419,7 @@ class Failing:
         self.calls += 1
         if self.calls == 2:
             raise RuntimeError("provider failed")
-        return call("hypotrail_read_study", {"study": study_of(input)}, COSTLY)
+        return call("hypotrail_read_study", {"study": study_of(input)}, MODERATE)
 
 
 def test_a_demo_whose_model_call_fails_is_not_started_again_with_a_fresh_budget_and_its_spend_is_recorded(module, tmp_path, spec, priced, monkeypatch):
@@ -389,7 +430,7 @@ def test_a_demo_whose_model_call_fails_is_not_started_again_with_a_fresh_budget_
     assert code == 1, printed
     assert guide.calls == 2
     summary = json.loads((out / "summary.json").read_bytes())
-    assert summary["stopped"]["kind"] == "error" and summary["spend_usd"]["guide"] == pytest.approx(1.02)
+    assert summary["stopped"]["kind"] == "error" and summary["spend_usd"]["guide"] == pytest.approx(0.12)
 
 
 def test_without_live_the_demo_refuses_and_calls_no_model_and_writes_nothing(module, tmp_path, spec, monkeypatch):
@@ -423,25 +464,26 @@ def test_the_demo_takes_no_real_study(module, tmp_path, spec, priced, monkeypatc
 
 
 DEVELOPMENT = ("HYPOTRAIL_TABULAR_DEV_FILE", "HYPOTRAIL_TABULAR_DEV_SHA256")
-WITHHELD = ("HYPOTRAIL_TABULAR_FINAL_FILE", "HYPOTRAIL_TABULAR_FINAL_SHA256", "HYPOTRAIL_TABULAR_OTHER")
+FINAL = ("HYPOTRAIL_TABULAR_FINAL_FILE", "HYPOTRAIL_TABULAR_FINAL_SHA256")
+WITHHELD = ("HYPOTRAIL_TABULAR_OTHER",)
 
 
 def plant(monkeypatch):
     for name in ("HYPOTRAIL_ANTHROPIC_API_KEY", "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"):
         monkeypatch.setenv(name, KEY)
-    for name in (*DEVELOPMENT, *WITHHELD):
+    for name in (*DEVELOPMENT, *FINAL, *WITHHELD):
         monkeypatch.setenv(name, f"/planted/{name}")
 
 
 def forwarded(env):
-    return KEY not in env.values() and [name for name in env if name.startswith("HYPOTRAIL_TABULAR_")] == list(DEVELOPMENT)
+    return KEY not in env.values() and [name for name in env if name.startswith("HYPOTRAIL_TABULAR_")] == [*DEVELOPMENT, *FINAL]
 
 
-def test_the_tool_server_and_the_cli_get_no_provider_key_and_only_the_development_inputs(module, monkeypatch):
+def test_the_tool_server_and_the_cli_get_no_provider_key_and_only_the_development_and_final_test_exports(module, monkeypatch):
     plant(monkeypatch)
     env = module.child_environment()
     assert forwarded(env)
-    assert env["HYPOTRAIL_TABULAR_DEV_FILE"] == "/planted/HYPOTRAIL_TABULAR_DEV_FILE"
+    assert env["HYPOTRAIL_TABULAR_FINAL_FILE"] == "/planted/HYPOTRAIL_TABULAR_FINAL_FILE"
 
 
 def test_the_tool_server_process_is_started_with_that_environment(module, tmp_path, monkeypatch):
@@ -536,7 +578,7 @@ def test_a_log_that_cannot_be_read_back_is_reported_not_raised(module, tmp_path,
     assert code == 1 and json.loads(printed)["error"]["code"] == "LOG_NOT_FULLY_SCANNED"
 
 
-def test_the_demo_study_has_only_development_bindings_and_no_final_test_file(module, tmp_path, monkeypatch):
+def test_the_demo_study_binds_its_own_synthetic_exports_and_no_inherited_binding(module, tmp_path, monkeypatch):
     inherited = {
         "HYPOTRAIL_TABULAR_FINAL_FILE": str(tmp_path / "inherited-final.csv"),
         "HYPOTRAIL_TABULAR_FINAL_SHA256": "0" * 64,
@@ -544,36 +586,15 @@ def test_the_demo_study_has_only_development_bindings_and_no_final_test_file(mod
     }
     for name, value in inherited.items():
         monkeypatch.setenv(name, value)
-    with module.the_study(tmp_path / "work"):
-        named = [name for name in os.environ if name.startswith("HYPOTRAIL_TABULAR_")]
-        assert sorted(named) == sorted(DEVELOPMENT)
-    assert not (tmp_path / "work" / "final.csv").exists()
+    work = tmp_path / "work"
+    with module.the_study(work, "automatic", "senior") as study:
+        named = sorted(name for name in os.environ if name.startswith("HYPOTRAIL_TABULAR_"))
+        assert named == sorted([*DEVELOPMENT, *FINAL])
+        final = Path(os.environ["HYPOTRAIL_TABULAR_FINAL_FILE"])
+        assert final == work / "final.csv" and os.environ["HYPOTRAIL_TABULAR_FINAL_SHA256"] == hashlib.sha256(final.read_bytes()).hexdigest()
+        _, audit, _ = run_json("journey", "--study", study, "--part", "audit")
+        assert (audit["decision_authority"], audit["guidance_depth"]) == ("automatic", "senior")
     assert {name: os.environ.get(name) for name in inherited} == inherited
-
-
-def test_live_demo_setup_never_reads_the_synthetic_final_test_file(module, tmp_path, monkeypatch):
-    final = tmp_path / "work" / "final.csv"
-    original_open = Path.open
-
-    def open_except_final(path, mode="r", *args, **kwargs):
-        if path == final and any(character in mode for character in "r+"):
-            pytest.fail("Layer 2 setup attempted to read the sealed final-test file")
-        return original_open(path, mode, *args, **kwargs)
-
-    monkeypatch.setattr(Path, "open", open_except_final)
-    with module.the_study(tmp_path / "work") as study:
-        assert study.is_dir()
-
-
-def test_a_path_read_whose_current_step_is_the_final_test_stops_the_walk(module):
-    steps = {"total": 14, "current": {"step": "final_test", "n": 13}, "list": []}
-    path = "Study path.\n" + json.dumps({"write_sequence": 30, "steps": steps, "ledger": []})
-    assert module.at_final_test("hypotrail_read_study", {"part": "path"}, path)
-    named = "Write sequence 30. 0 to handle.\n" + json.dumps({"write_sequence": 30, "steps": steps, "pause": {"id": "split"}})
-    assert module.at_final_test("hypotrail_read_study", {"step": "split"}, named)
-    earlier = {"total": 14, "current": {"step": "model_choice", "n": 12}, "list": []}
-    assert not module.at_final_test("hypotrail_read_study", {"step": "final_test"}, "Write sequence 30. 0 to handle.\n" + json.dumps(
-        {"write_sequence": 30, "steps": earlier, "pause": {"id": "final_test"}}))
 
 
 def test_the_launcher_help_starts_and_calls_no_model():
