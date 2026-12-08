@@ -336,7 +336,7 @@ def test_without_the_picker_the_same_pause_message_ends_with_its_options_as_bull
     )
     assert fallback in paragraph
     # The fallback rule follows the rule that says when the picker is missing, in the same paragraph.
-    assert paragraph.index(fallback) > paragraph.index("It is missing only when that search does not return it.")
+    assert paragraph.index(fallback) > paragraph.index("it is missing only when the direct call fails and neither search returns it.")
 
 
 PLAIN_TEXT_ANSWERS = {
@@ -669,12 +669,20 @@ def test_the_guide_relays_advance_results_and_reasks_from_their_own_outputs(sect
     assert rule in folded(block)
 
 
-def test_the_guide_loads_a_deferred_picker_before_asking_in_plain_text():
-    # #587: in VS Code 1.149 a Claude model gets `askQuestions` as a deferred tool, and the guide asked in plain text.
+def test_the_guide_calls_the_picker_directly_and_searches_for_it_only_when_that_call_fails():
+    # #587: in VS Code 1.149 a Claude model asked in plain text. #678: with a search-first rule, the guide's tool search came back
+    # empty under the Copilot harness and it fell back to plain text. The old guide named the tool with a `#tool:` reference and
+    # called it directly, and its picker showed.
+    text = guide()
     assert (
-        "In VS Code the picker (`askQuestions`) can be a deferred tool: when it is not among your loaded tools, "
-        "load it with the tool search tool before your first pause. It is missing only when that search does not return it."
-    ) in guide()
+        "At every pause, call the picker #tool:vscode/askQuestions directly: never search for it first, "
+        "and never conclude it is missing before that call. "
+        "Only when the call fails because the tool is not loaded, load it with the tool search tool, "
+        'searching "askQuestions" then "ask questions", and call it again. '
+        "An empty search alone does not mean the picker is missing: it is missing only when the direct call fails "
+        "and neither search returns it."
+    ) in text
+    assert "load it with the tool search tool before your first pause" not in text
 
 
 def test_the_guide_marks_no_option_the_core_does_not_mark():
