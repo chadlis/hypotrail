@@ -427,8 +427,8 @@ def test_a_cancelled_advance_does_not_reopen_the_recorded_decision():
         "If the VS Code confirmation for `hypotrail_advance` is cancelled, say in one sentence that the "
         "planned work did not start. Do not retry it without the person asking to continue."
     ) in instructions
-    assert ("Do not reopen the picker of a Decision already recorded, and say nothing about what stays recorded: "
-            "no list and no count of Decisions.") in instructions
+    assert ("Do not reopen the picker of a Decision already recorded, and neither list nor count the Decisions that stay "
+            "recorded; asked whether they are kept, answer from a tool read.") in instructions
     assert "Give that sentence in visible chat and ask one question about what the person wants to do next." in instructions
 
 
@@ -812,9 +812,12 @@ def test_every_message_that_states_or_qualifies_the_choice_is_recorded_and_only_
     picked = rules.split('- "I adopt this decision" picked:', 1)[1].split(" - ", 1)[0]
     # A label in `words` would be recorded as typed in the chat (`chat_relayed`): only what the person typed goes there.
     assert ("If the person typed at this pause a note that adds to the choice what the label does not hold (a reservation or a "
-            "condition they ask to keep), give `words` instead: only those notes, never the label picked.") in picked
-    assert ('A message that only agrees ("go with your recommendation") or answers another question is no such note: '
-            "send the pick without `words`.") in picked
+            "condition they ask to keep), give `words` instead: only those messages, each whole and unchanged, in order, "
+            "never the label picked.") in picked
+    # An answer to the guide's own question can carry the reservation ("I adopt the conclusion as worded, but let's note that …"):
+    # only an answer that holds none is left out.
+    assert ('A message that only agrees ("go with your recommendation"), or that only answers another question and holds no '
+            "reservation or condition, is no such note: send the pick without `words`.") in picked
     moment = rules.split('- "Change something":', 1)[1].split(" - ", 1)[0]
     assert "Never put the message given as `moment_message` in `words` too." in moment
 
@@ -903,21 +906,31 @@ def test_prepare_the_handoff_pack_gets_an_answer_at_once():
 def test_every_part_of_a_pause_goes_in_the_picker_at_its_first_presentation_as_at_a_re_ask():
     """Spec 4.1: "With GitHub Copilot the whole message is the question of the picker call that ends the turn"."""
     relay = section_of("1. Read the state, then relay the engine")
-    assert ("The person sees no tool call and no tool result, only the text you write and the picker's question: a part, fold, "
-            "card or refusal you read reaches them only when you write it.") in relay
+    assert ("The person sees the text you write, the picker's question and the extension's own confirmations, never a tool's "
+            "result: a part, fold, card or refusal you read reaches them only when you write it.") in relay
     pause = section_of("4. The pause message")
     assert ("Where each part goes is the same at the first presentation and at every re-ask: the picker's question holds the whole "
             "pause message, every part the pause has, in the order above") in pause
-    assert 'Only folds and the "Recorded" card are written as text before the picker call.' in pause
+    assert ("None of the pause's parts is written before the picker call. Text before it holds only the folds, the data card and "
+            'its fixed line under the junior depth, the "Recorded" card, and the lines other rules place there: the message on how '
+            "the journey is taken, the lines of an advance or a run, the sentences for work without a pause, the `explain` texts "
+            "and the `no_longer_apply` lines.") in pause
+    assert "Write the quality folds before the picker call." in pause
     assert ("No part is left out because you read it, wrote it in an earlier message or will write it later: the person must see "
             'the digest and "Recommended:" before they answer.') in pause
-    assert "stay in chat before their pickers" not in pause
+    # No rule anywhere in the guide puts the parts in chat with the picker holding only the restatement and the question.
+    whole = folded(guide())
+    for split in ("stay in chat before their pickers", "in their existing order in chat", "reference-order exceptions",
+                  "Do not repeat the first-step presentation in the picker question", "open the picker with the quoted restatement"):
+        assert split not in whole, split
     assert "Mark it whenever it is true, at every presentation." in pause
 
 
 def test_the_guide_asks_nothing_of_its_own_before_planned_work_and_never_resends_a_refused_call_unannounced():
     steps = section_of("3. The steps and the pauses, and only these")
     assert ("Follow the returned plan until the next pause. Ask nothing before it, unless its confirmation was cancelled: a picker "
-            "offers only a pause's own `options`, or the end picker below.") in steps
+            "offers only a pause's own `options` or `choice_options` (the variants multi-select and the criterion revision "
+            "included), or the end picker below.") in steps
     refusal = section_of("6. After a refusal")
-    assert ("Send the refused call again, changed or not, only after that sentence and the person's answer.") in refusal
+    assert ("Send the refused call again, changed or not, only after that sentence and the person's answer, except a deliverable "
+            "write that refuses with STUDY_CHANGED, which the rule on deliverables writes once more.") in refusal
