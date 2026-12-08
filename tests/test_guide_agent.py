@@ -59,7 +59,7 @@ LOOP = (
     "Put the whole message inside the picker's question, because text written before a tool call is folded.",
     "Your own words in it are at most 150 words; the engine's texts you relay are never shortened.",
     "An open question needs no picker.",
-    "Ask in plain text only when the picker is missing or its call fails again after that search.",
+    "Ask in plain text only when the picker is missing or that second call fails too.",
     "When `pause.kind` is `choice`, offer `choice_options`, none recommended unless the read marks one.",
     "A pick records nothing: read the pause again with that `value`, then ask the adoption question about it.",
     '- "I adopt this decision" picked: call `hypotrail_answer` with `option_id` "adopt" and no `words`.',
@@ -328,7 +328,7 @@ def test_a_typed_continue_at_an_action_pause_preserves_the_persons_words():
 
 
 def test_without_the_picker_the_same_pause_message_ends_with_its_options_as_bullets_the_recommended_one_marked():
-    paragraph = next(block for block in guide().split("\n\n") if "Ask in plain text only when the picker is missing or its call fails again after that search." in block)
+    paragraph = next(block for block in guide().split("\n\n") if "Ask in plain text only when the picker is missing or that second call fails too." in block)
     fallback = (
         "When you ask in plain text, send the message the picker's question would hold, in the same order, "
         "and end it with the options, one bullet each: its `label` word for word, "
@@ -336,7 +336,7 @@ def test_without_the_picker_the_same_pause_message_ends_with_its_options_as_bull
     )
     assert fallback in paragraph
     # The fallback rule follows the rule that says when the picker is missing, in the same paragraph.
-    assert paragraph.index(fallback) > paragraph.index("it is missing only when the direct call fails and neither search returns it.")
+    assert paragraph.index(fallback) > paragraph.index("no such tool is loaded and neither search returns it.")
 
 
 PLAIN_TEXT_ANSWERS = {
@@ -677,13 +677,14 @@ def test_the_guide_calls_the_picker_directly_and_searches_for_it_only_when_that_
     assert (
         "Call the picker #tool:vscode/askQuestions directly: never search for it first, "
         "and never conclude it is missing before that call. "
-        "When that call fails, whatever the error, load it with the tool search tool, "
+        "When the call answers that no such tool is loaded, load it with the tool search tool, "
         'searching "askQuestions" then "ask questions", and call it again. '
-        "An empty search alone does not mean the picker is missing: it is missing only when the direct call fails "
-        "and neither search returns it. "
-        "Ask in plain text only when the picker is missing or its call fails again after that search. "
-        "Search for it once in a conversation: once it is missing, ask every later pause in plain text without calling or "
-        "searching for it again. "
+        "An empty search alone does not mean the picker is missing: it is missing only when the direct call answers that "
+        "no such tool is loaded and neither search returns it. "
+        "When the call fails for another reason, correct its arguments and call it once more. "
+        "Ask in plain text only when the picker is missing or that second call fails too. "
+        "Once the picker is missing, ask every later pause in plain text without calling or searching for it again; "
+        "after any other failure, call it directly again at the next pause. "
         "The picker's search and its second call do not count toward the four tool calls of a pause."
     ) in text
     # The direct call comes before any permission to ask in plain text.
