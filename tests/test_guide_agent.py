@@ -913,7 +913,8 @@ def test_every_part_of_a_pause_goes_in_the_picker_at_its_first_presentation_as_a
             "pause message, every part the pause has, in the order above") in pause
     assert ("None of the pause's parts is written before the picker call. Text before it holds only the folds, the data card and "
             'its fixed line under the junior depth, the "Recorded" card, and the lines other rules place there: the message on how '
-            "the journey is taken, the lines of an advance or a run, the sentences for work without a pause, the `explain` texts "
+            "the journey is taken, the lines `hypotrail_advance` and `hypotrail_run` return, the sentences for work without a pause, "
+            "the `explain` texts "
             "and the `no_longer_apply` lines.") in pause
     assert "Write the quality folds before the picker call." in pause
     assert ("No part is left out because you read it, wrote it in an earlier message or will write it later: the person must see "
