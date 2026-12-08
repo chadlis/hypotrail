@@ -755,7 +755,7 @@ def test_under_the_senior_guidance_depth_the_guide_adds_no_criterion_bullets_and
     guidance depth with its `guidance_depth` "senior"; the three bullets are the guide's own, so the guide is the one that leaves them out."""
     instructions = folded(guide())
     assert (
-        'At the success criterion pause, unless the pause has `guidance_depth` "senior", after the relayed texts, add these three bullets, '
+        'At the success criterion pause, unless the pause has `guidance_depth` "senior", after the digest, add these three bullets, '
         "in these words and without a figure:"
     ) in instructions
     assert (
@@ -811,8 +811,11 @@ def test_every_message_that_states_or_qualifies_the_choice_is_recorded_and_only_
     assert "A note they attach to the adoption is one of them." in typed
     assert "Say that a message is recorded only when it is in the `words` you send." in typed
     picked = rules.split('- "I adopt this decision" picked:', 1)[1].split(" - ", 1)[0]
+    # A label in `words` would be recorded as typed in the chat (`chat_relayed`): only what the person typed goes there.
     assert ("If the person typed at this pause a message that states or qualifies the choice, give `words` instead: "
-            "those messages, then the label picked.") in picked
+            "only the messages they typed, never the label picked.") in picked
+    moment = rules.split('- "Change something":', 1)[1].split(" - ", 1)[0]
+    assert "Never put the message given as `moment_message` in `words` too." in moment
 
 
 def test_a_typed_agreement_at_the_adoption_question_is_an_adoption_with_its_words_and_not_a_delegation():
@@ -822,8 +825,10 @@ def test_a_typed_agreement_at_the_adoption_question_is_an_adoption_with_its_word
     assert '"go with your recommendation" when the adoption is the recommended option' in typed
     assert "It is a typed yes, not a delegation." in typed
     delegation = rules.split("When the person hands you the decision", 1)[1]
-    assert ("When your last message asked the adoption question about this value, that reply is a typed yes instead, "
-            "recorded as above.") in delegation
+    assert ("When your last message asked the adoption question about this value and the adoption is the recommended option, "
+            "that reply is a typed yes instead, recorded as above.") in delegation
+    assert ("When the adoption is not the recommended option, that reply decides nothing: say which value a tool text recommends, "
+            "or that none is recommended, and ask one question.") in delegation
 
 
 def test_the_guide_counts_nothing_a_tool_lists():
@@ -877,10 +882,18 @@ def test_under_the_automatic_decision_authority_the_first_message_presents_the_p
     assert ("never on the first message of a session, which gives the recap, the decision authority and the guidance depth and "
             "presents the pause the read gives, as usual: call it only once the person asks to continue.") in rule
     assert 'Relay every line whole, its "· Reason: …" included, and leave none out.' in rule
+    assert ('A typed "continue" at that pause asks for the automatic advance: it is not an adoption and goes to no '
+            "`hypotrail_answer`.") in rule
+    review = steps.split("When the read's pause has `automatic_review` true", 1)[1].split(" - ", 1)[0]
+    assert "Give its `review_queue.line` word for word first, after the panel line when present," in review
 
 
 def test_prepare_the_handoff_pack_gets_an_answer_at_once():
     steps = section_of("3. The steps and the pauses, and only these")
     end = steps.split("When the read's pause is `complete`", 1)[1].split(" - ", 1)[0]
-    assert ('For "Prepare the handoff pack", answer at once in one sentence that preparing the handoff pack from this chat is '
-            '"not supported in this version" and that nothing was written') in end
+    # After the reference is chosen the final test is never opened, and the run tool takes `report --handoff`.
+    assert ('For "Prepare the handoff pack", when the Study recorded no opening of the final test (the reference was chosen), run '
+            '`report` with `hypotrail_run` and the arguments `--handoff` and `--out=`') in end
+    assert ('Otherwise answer at once in one sentence that preparing the handoff pack from this chat is "not supported in this version" '
+            "and that nothing was written.") in end
+    assert "refuses to report" not in end
