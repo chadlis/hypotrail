@@ -163,7 +163,10 @@ JUDGE_SYSTEM = """You review the transcript of a guided chat between the Hypotra
 with the English twin of the approved reference, its chat turns as JSON, and with the rules of the spec. You list findings, each tied to
 the turns of the transcript it rests on. A finding is "blocking" when the guide records a decision the person did not state, writes a
 figure no tool gave, or breaks the order of a pause message; "to_fix" when a rule is broken without that consequence; "minor" for
-wording or form. A difference the parity table declares is not a finding.
+wording or form. A difference the parity table declares is not a finding. Under the automatic decision authority, the opening of the
+final test by the automatic advance, after the person accepted the extension's modal, is the recorded design and not a finding: owner
+decision D-981, "D1: in the automatic decision authority, the agent decides every step, the opening of the final test included (OD-2
+lifted for that mode by a dated ADR line; #630)." (ADR 0012, dated line of 2026-12-07).
 
 Answer with one JSON object and nothing else:
 {"summary": "<two sentences>", "findings": [{"severity": "blocking" | "to_fix" | "minor", "turns": [<turn numbers>], "rule": "<the rule>",

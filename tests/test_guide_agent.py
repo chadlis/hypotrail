@@ -63,14 +63,16 @@ LOOP = (
     "When `pause.kind` is `choice`, offer `choice_options`, none recommended unless the read marks one.",
     "A pick records nothing: read the pause again with that `value`, then ask the adoption question about it.",
     '- "I adopt this decision" picked: call `hypotrail_answer` with `option_id` "adopt" and no `words`.',
-    '- A typed yes to that question ("yes", "ok", "I confirm"): call `hypotrail_answer` with `option_id` "adopt" and `words`, the person\'s message whole and unchanged.',
+    '- A typed yes to that question ("yes", "ok", "I confirm", or a sentence that agrees, such as "go with your recommendation" when the adoption '
+    'is the recommended option): call `hypotrail_answer` with `option_id` "adopt" and `words`, every message the person typed at this pause '
+    'that states or qualifies the choice, each whole and unchanged, in order, this reply last.',
     "Only when your last message asked that question about this value. "
     "That message must show the quoted block for this value above the closed question, in the form this pause requires.",
     '- "Change something": ask "What do you want to change?". When the pause has `choice_options`, offer them again as a choice: a pick records nothing until the adoption.',
     "When it has a `change_note`, relay it word for word.",
     '- "Explain first": relay `explain` word for word, say "Here is the decision again.", then show the block and ask again.',
     '- "Let\'s continue": call `hypotrail_answer` with `option_id` "continue", then `hypotrail_advance`.',
-    '- A picker closed unanswered, or a reply typed instead, is not a failed call: read a typed reply as the answer; to ask again, say "Nothing is recorded yet: here is the decision again." and call the picker again.',
+    '- A picker closed unanswered is not a failed call: say "Nothing is recorded yet: here is the decision again." once, then reopen the same picker.',
     "After a recording, relay the \"Recorded\" card the tool returns, with its level, word for word.",
     "The opening of the final test, the model choice and the conclusion are never delegated.",
     "**Check the reason.** Before you record a typed answer, read a reason the person gave against the data card and the case.",
@@ -370,8 +372,14 @@ def test_after_a_plain_text_pause_each_answer_is_typed_and_recorded_as_relayed_a
 def test_a_closed_picker_or_cancelled_confirmation_reopens_the_same_picker():
     instructions = guide()
     assert (
-        'If the picker closes with no answer or the VS Code confirmation for `hypotrail_answer` is cancelled, '
-        'say "Nothing is recorded yet: here is the decision again." once, then reopen the same picker.'
+        '- A picker closed unanswered is not a failed call: say "Nothing is recorded yet: here is the decision again." once, '
+        "then reopen the same picker."
+    ) in instructions
+    # #674: a cancelled confirmation of the answer is a refusal, told apart from a picker closed unanswered (spec 4.1, "A refusal of
+    # a tool": "One sentence, without a code, that says why nothing was recorded; then one question").
+    assert (
+        'If the VS Code confirmation for `hypotrail_answer` is cancelled, say "The confirmation was cancelled: nothing ran and nothing is '
+        'recorded." once, never the closed picker\'s sentence, then reopen the same picker.'
     ) in instructions
     assert "Do not ask for a typed answer in either case." in instructions
     assert (
@@ -747,7 +755,7 @@ def test_under_the_senior_guidance_depth_the_guide_adds_no_criterion_bullets_and
     guidance depth with its `guidance_depth` "senior"; the three bullets are the guide's own, so the guide is the one that leaves them out."""
     instructions = folded(guide())
     assert (
-        'At the success criterion pause, unless the pause has `guidance_depth` "senior", after the relayed texts, add these three bullets, '
+        'At the success criterion pause, unless the pause has `guidance_depth` "senior", after the digest, add these three bullets, '
         "in these words and without a figure:"
     ) in instructions
     assert (
@@ -788,3 +796,104 @@ def test_a_default_of_the_review_queue_is_listed_with_its_count_and_reason_and_r
     assert "relay the answer's `no_longer_apply.line`, then its `no_longer_apply.redo`, word for word" in rule
     assert "to redo them only after the person asks to continue" in rule
     assert "When the pause has `no_longer_applies`, relay it word for word after the reason" in rule
+
+
+def section_of(heading):
+    return folded(guide().split(f"## {heading}\n", 1)[1].split("\n## ", 1)[0])
+
+
+def test_every_message_that_states_or_qualifies_the_choice_is_recorded_and_only_what_is_sent_is_said_recorded():
+    """Spec 4.2, `--words`: "A typed reply: each message of the person that states the choice, whole and as typed"."""
+    rules = section_of("5. Recording the answer")
+    typed = rules.split("- A typed yes to that question", 1)[1].split(" - ", 1)[0]
+    assert ("`words`, every message the person typed at this pause that states or qualifies the choice, each whole and unchanged, "
+            "in order, this reply last.") in typed
+    assert "A note they attach to the adoption is one of them." in typed
+    assert "Say that a message is recorded only when it is in the `words` you send." in typed
+    picked = rules.split('- "I adopt this decision" picked:', 1)[1].split(" - ", 1)[0]
+    # A label in `words` would be recorded as typed in the chat (`chat_relayed`): only what the person typed goes there.
+    assert ("If the person typed at this pause a message that states or qualifies the choice, give `words` instead: "
+            "only the messages they typed, never the label picked.") in picked
+    moment = rules.split('- "Change something":', 1)[1].split(" - ", 1)[0]
+    assert "Never put the message given as `moment_message` in `words` too." in moment
+
+
+def test_a_typed_agreement_at_the_adoption_question_is_an_adoption_with_its_words_and_not_a_delegation():
+    """Spec 4.1: a typed yes is "yes", "ok", "I confirm", "or a sentence that agrees", recorded with `words` on `chat_relayed`."""
+    rules = section_of("5. Recording the answer")
+    typed = rules.split("- A typed yes to that question", 1)[1].split(" - ", 1)[0]
+    assert '"go with your recommendation" when the adoption is the recommended option' in typed
+    assert "It is a typed yes, not a delegation." in typed
+    delegation = rules.split("When the person hands you the decision", 1)[1]
+    assert ("When your last message asked the adoption question about this value and the adoption is the recommended option, "
+            "that reply is a typed yes instead, recorded as above.") in delegation
+    assert ("When the adoption is not the recommended option, that reply decides nothing: say which value a tool text recommends, "
+            "or that none is recommended, and ask one question.") in delegation
+
+
+def test_the_guide_counts_nothing_a_tool_lists():
+    numbers = section_of("2. Every number comes from the engine")
+    assert "Never count what a tool lists: commands, analyses, models, steps, stages or Decisions." in numbers
+    steps = section_of("3. The steps and the pauses, and only these")
+    assert 'While they run, a progress notification and the panel show "command n of N"; the chat names the step and gives no count.' in steps
+    assert "count of planned commands" not in folded(guide())
+
+
+def test_the_parts_of_a_pause_message_are_relayed_as_given_with_nothing_of_the_guide_s_among_them():
+    """Spec 4.1: "The message holds, in this order, and nothing else"; the panel line "First line, verbatim"; the position
+    "Verbatim"; the quoted restatement "Directly above the question, every time"."""
+    relay = section_of("1. Read the state, then relay the engine")
+    assert "A text made of segments (`digest`, `explain`) is their `text` joined in order, as they are." in relay
+    assert "Say that a tool's answer was cut only when the tool says so." in relay
+    pause = section_of("4. The pause message")
+    assert ("Write the position as its template, with nothing added: {name} is the step's name as `steps.recap` lists it at that rank, "
+            "never its id or a name of your own.") in pause
+    assert 'Give the panel line as the tool gives it, its "> " included, with nothing before it.' in pause
+    assert "Every pause message holds each of its parts again, a re-ask included." in pause
+    assert ("The quoted block sits directly above the question every time. Nothing stands between them: no note, no proposal, "
+            "no sentence of yours.") in pause
+    steps = section_of("3. The steps and the pauses, and only these")
+    assert ("These lines of yours never go inside a pause message, whose first line is its panel line, or its position when it "
+            "has none.") in steps
+    first = steps.split("On the first message of a session, offer how the journey is taken:", 1)[1].split(" - ", 1)[0]
+    assert "in a message of its own before the pause message and never inside it, give the Study's **decision authority**" in first
+
+
+def test_a_reply_that_asks_something_is_answered_before_a_single_question():
+    rules = section_of("5. Recording the answer")
+    assert ("When the reply asks something, answer it first, from the tools' texts, then ask your single question in plain text, "
+            "without the picker.") in rules
+    assert "A reply typed instead of a pick is the answer: read it as such; if it decides nothing, follow the rule on a reply that decides nothing below." in rules
+
+
+def test_a_fold_read_is_written_in_the_reply_and_the_recorded_card_before_the_next_call():
+    pause = section_of("4. The pause message")
+    assert ("Show each fold word for word under its `title`, outside the picker's question. Reading a fold shows nothing to the person: "
+            "write its text in your reply before you call the picker.") in pause
+    assert ("Never leave the fold out to save a tool call. Reading it shows nothing to the person: write its text in your reply before "
+            "you call the picker.") in pause
+    assert ("Write it in your reply as soon as the tool returns it, before your next tool call, the picker or `hypotrail_advance` "
+            "included.") in section_of("5. Recording the answer")
+
+
+def test_under_the_automatic_decision_authority_the_first_message_presents_the_pause_before_any_automatic_advance():
+    steps = section_of("3. The steps and the pauses, and only these")
+    rule = steps.split("While the decision authority in force is automatic", 1)[1].split(" - ", 1)[0]
+    assert ("never on the first message of a session, which gives the recap, the decision authority and the guidance depth and "
+            "presents the pause the read gives, as usual: call it only once the person asks to continue.") in rule
+    assert 'Relay every line whole, its "· Reason: …" included, and leave none out.' in rule
+    assert ('A typed "continue" at that pause asks for the automatic advance: it is not an adoption and goes to no '
+            "`hypotrail_answer`.") in rule
+    review = steps.split("When the read's pause has `automatic_review` true", 1)[1].split(" - ", 1)[0]
+    assert "Give its `review_queue.line` word for word first, after the panel line when present," in review
+
+
+def test_prepare_the_handoff_pack_gets_an_answer_at_once():
+    steps = section_of("3. The steps and the pauses, and only these")
+    end = steps.split("When the read's pause is `complete`", 1)[1].split(" - ", 1)[0]
+    # After the reference is chosen the final test is never opened, and the run tool takes `report --handoff`.
+    assert ('For "Prepare the handoff pack", when the Study recorded no opening of the final test (the reference was chosen), run '
+            '`report` with `hypotrail_run` and the arguments `--handoff` and `--out=`') in end
+    assert ('Otherwise answer at once in one sentence that preparing the handoff pack from this chat is "not supported in this version" '
+            "and that nothing was written.") in end
+    assert "refuses to report" not in end

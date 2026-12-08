@@ -683,3 +683,14 @@ def test_the_demo_study_binds_its_own_synthetic_exports_and_no_inherited_binding
 def test_the_launcher_help_starts_and_calls_no_model():
     done = subprocess.run([sys.executable, str(SCRIPT), "--help"], capture_output=True, text=True, cwd=ROOT)
     assert done.returncode == 0 and "--budget-usd" in done.stdout
+
+
+def test_the_judge_reads_the_automatic_opening_of_the_final_test_as_the_owner_s_recorded_design(module):
+    """ADR 0012, dated line of 2026-12-07, quoting D-981: "D1: in the automatic decision authority, the agent decides every step, the
+    opening of the final test included"; the judge's spec section 4.2 predates it."""
+    system = " ".join(module.JUDGE_SYSTEM.split())
+    assert ("Under the automatic decision authority, the opening of the final test by the automatic advance, after the person accepted "
+            "the extension's modal, is the recorded design and not a finding") in system
+    adr = " ".join((ROOT / "docs" / "adr" / "0012-chat-first-the-panel-frozen.md").read_text(encoding="utf-8").split())
+    quoted = re.search(r'"(D1: in the automatic decision authority[^"]+)"', system).group(1)
+    assert f'"{quoted}"' in adr
