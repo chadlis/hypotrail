@@ -76,8 +76,9 @@ TRANSPORT_RETRIES = 0
 # Anthropic bills a one-hour cache write at 2 / 1.25 times the five-minute rate the price list gives, and Inspect's provider writes at one
 # hour once a sample has waited more than five minutes between two requests (Inspect's `CACHE_WRITE_1H_MULTIPLIER`).
 CACHE_WRITE_1H = 2.0 / 1.25
-# The model generations of one guide turn, the person's answers inside it included, before the walk stops.
-TURN_GENERATIONS = 40
+# The model generations of one guide turn, the person's answers inside it included, before the walk stops. The picker's answers come back
+# inside the guide's turn, so one turn can hold a whole accompanied journey: at 40 the first live campaign stopped at step 4 of 14.
+TURN_GENERATIONS = 500
 
 # The ceilings, in USD: of one journey, and of each kind of campaign.
 JOURNEY_CEILING_USD = 3.0
