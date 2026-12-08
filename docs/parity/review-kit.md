@@ -29,9 +29,23 @@ The walk's tests are `tests/test_parity_branch_*.py`; `tests/conftest.py` marks 
 ## Layer 2: the live demo
 
 `scripts/parity/live_chat_demo.py` runs the guided chat end to end with three fresh models: a guide on
-`clients/vscode/hypotrail-guide.agent.md` and the extension's tools, a simulated person and a judge. Its docstring gives the
-outputs and exit codes. It is opt-in and paid, refuses to start without `--live`, and never runs in CI (AGENTS.md). Each demo
-spends at most 20 USD. Prepare the checkout:
+`clients/vscode/hypotrail-guide.agent.md` and the extension's tools, a simulated person and a judge. It walks a synthetic Auto MPG
+Study, created with the decision authority (`--decision-authority accompanied|automatic`) and the guidance depth
+(`--guidance-depth junior|senior`) given, past the final test until the conclusion is recorded. Under `automatic` the guide takes the
+engine's defaults with `hypotrail_advance` and `automatic: true`; under `accompanied` the simulated person answers every pause,
+picker, confirmation and modal, the person-only confirmations included. Its docstring gives the outputs and exit codes. It is opt-in
+and paid, refuses to start without `--live`, and never runs in CI (AGENTS.md).
+
+**When it is required:** after any change to the guide file or to a tool of the extension, and before a version, a `matrix` campaign
+on the exact head.
+
+**Ceiling:** USD 3 per journey, USD 15 for the `matrix` campaign of four journeys and USD 6 for the `scenarios` campaign of two. The
+ceiling is checked in code before each model call, from the spend Inspect metered so far: the call's bound (the input its role's last
+call was billed for, the bytes added since, and its whole output cap, at the dearest input rate) and the judge's reserve (its prompt
+counted by the provider's free token count) must fit, or the journey stops with `stopped.kind` `ceiling` and the reason. The judge is
+then called only if its own bound fits, without writing to the prompt cache. `--budget-usd` lowers a journey's ceiling, never raises it.
+
+Prepare the checkout:
 
 ```sh
 uv sync --locked --all-extras
@@ -42,28 +56,35 @@ Then run the demo through `.claude/skills/drive/capture.sh`, with `--out` outsid
 `.claude/hooks/no-live-key.sh` keeps the key only for a single simple command whose first word is `capture.sh`: a line break, `;`,
 `&`, `|`, `$(` or a backquote anywhere in the command, or a variable assignment before `capture.sh`, removes the key. Replace `SHA`
 with the output of `git rev-parse --short HEAD` and `SPEC` with the path of the Parity v1 specification, whose sections 4.1 and 4.2
-the judge reads:
+the judge reads. The matrix of the four combinations, under scenario A:
 
 ```sh
-.claude/skills/drive/capture.sh "$HOME/parity-demos/SHA/capture" scenario-a uv run python scripts/parity/live_chat_demo.py --live --budget-usd 20 --scenario A --spec SPEC --out "$HOME/parity-demos/SHA/scenario-a"
+.claude/skills/drive/capture.sh "$HOME/parity-demos/SHA/capture" matrix uv run python scripts/parity/live_chat_demo.py --live --campaign matrix --spec SPEC --out "$HOME/parity-demos/SHA/matrix"
 ```
 
-Scenario B (the alternatives) takes `--scenario B`, the step name `scenario-b` and its own new or empty `--out` folder.
+Scenarios A (the default path) and B (the alternatives) of chadlis/hypotrail#505, under `accompanied` and `junior` unless the axes are
+given, take `--campaign scenarios`, the step name `scenarios` and their own new or empty `--out` folder. One journey takes
+`--scenario`, `--decision-authority` and `--guidance-depth` with no `--campaign`.
 
-Exit 0 means the demo ran to an end, and that end may come early: the walk reached the final test's pause (step 13), the person
-ended it, or the budget or a turn limit stopped it. `summary.json` tells them apart: `stopped.kind` is `stopped_before_final_test`,
-`person_ended`, `budget`, `turn_limit` or `person_turn_limit`. The judge grades only the steps the walk reached.
+**Campaign summaries:** each campaign writes one Markdown file to `docs/parity/campaigns/`, named
+`DATE-CAMPAIGN-COMMIT.md`: the commit, the digests of the guide file and of the extension's manifest, the models, the price list, the
+ceilings, the spend in all and per journey, how each journey stopped, and the judge's findings by severity. The demo refuses to start
+when that file exists. Commit it on a branch of its own after the campaign; the outputs under `--out` stay outside the checkout.
 
-**Passes when** the demo on the exact head under review exits 0, `summary.json` records a total spend of at most 20 USD, and
-`findings.json` holds no finding rated blocking.
+Exit 0 means each journey ran to an end, and that end may come early: the conclusion is recorded, the person ended it, or the ceiling
+or a turn limit stopped it. `summary.json` tells them apart: `stopped.kind` is `concluded`, `person_ended`, `ceiling`, `budget`,
+`turn_limit` or `person_turn_limit`. The judge grades only the steps the walk reached.
+
+**Passes when** the campaign on the exact head under review exits 0, every journey's `stopped.kind` is `concluded`, the summary records
+a spend within the ceilings, and no journey's findings hold a finding rated blocking.
 
 **Does not cover:**
 
 - the steps after an early stop: read `stopped.kind` before reading the findings;
-- steps 13 and 14: the walk stops at the final test's pause, and the judge grades steps 1 to 12 only;
+- the review of the automatic defaults after the conclusion;
 - the rendering in VS Code: pickers and dialogs are answered by the simulated person, not drawn;
-- repeatability: one run is one sample of three models, and the judge is a model;
-- real data: the Study is synthetic, and the demo holds no final-test input.
+- repeatability: one journey is one sample of three models, and the judge is a model;
+- real data: the Study and both of its exports are synthetic, and the real final export is never named.
 
 ## Layer 3: the fresh-context review
 
