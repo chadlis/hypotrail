@@ -307,10 +307,9 @@ def test_a_decision_uses_one_quoted_restatement_and_only_the_closed_question():
         "For a `decision`, quote the restatement exactly once. Use only the last line of `question` for "
         "the closed question. Leave all earlier lines of `question` out of the message."
     ) in instructions
+    # #674: a first presentation that put the parts "in chat" before the picker showed none of them; the picker holds them all.
     assert (
-        "When a decision has a separate `pause.proposal`, present the panel line if supplied, position, digest, "
-        "evidence and recommendation in their existing order in chat. Then relay the proposal word for word "
-        "and open the picker with the quoted restatement and the closed question."
+        "and a separate `pause.proposal`, word for word, after the recommendation and before the quoted block."
     ) in instructions
     _, proposal, picker = json.loads((TWIN / "02-prediction_time.chat.json").read_text(encoding="utf-8"))
     assert proposal["t"] == "agent"
@@ -428,7 +427,8 @@ def test_a_cancelled_advance_does_not_reopen_the_recorded_decision():
         "If the VS Code confirmation for `hypotrail_advance` is cancelled, say in one sentence that the "
         "planned work did not start. Do not retry it without the person asking to continue."
     ) in instructions
-    assert "Keep any Decision already recorded and do not reopen its picker." in instructions
+    assert ("Do not reopen the picker of a Decision already recorded, and say nothing about what stays recorded: "
+            "no list and no count of Decisions.") in instructions
     assert "Give that sentence in visible chat and ask one question about what the person wants to do next." in instructions
 
 
@@ -482,9 +482,8 @@ def test_the_data_card_fold_is_shown_before_the_picker():
     assert fold["fold"] and fold["pre"]
     assert (picker["t"], picker["kind"]) == ("picker", "action")
     assert (
-        "At the first Data pause, present the panel line if supplied, the plan recap, the digest, and the data card in that order. "
-        "Show the complete fold under its returned title with the data card before opening the picker. "
-        "Do not repeat the first-step presentation in the picker question."
+        "At the first Data pause, write the data card, then the complete fold under its returned title, before opening the picker; "
+        "the picker's question holds the pause message as above."
     ) in guide()
 
 
@@ -812,8 +811,10 @@ def test_every_message_that_states_or_qualifies_the_choice_is_recorded_and_only_
     assert "Say that a message is recorded only when it is in the `words` you send." in typed
     picked = rules.split('- "I adopt this decision" picked:', 1)[1].split(" - ", 1)[0]
     # A label in `words` would be recorded as typed in the chat (`chat_relayed`): only what the person typed goes there.
-    assert ("If the person typed at this pause a message that states or qualifies the choice, give `words` instead: "
-            "only the messages they typed, never the label picked.") in picked
+    assert ("If the person typed at this pause a note that adds to the choice what the label does not hold (a reservation or a "
+            "condition they ask to keep), give `words` instead: only those notes, never the label picked.") in picked
+    assert ('A message that only agrees ("go with your recommendation") or answers another question is no such note: '
+            "send the pick without `words`.") in picked
     moment = rules.split('- "Change something":', 1)[1].split(" - ", 1)[0]
     assert "Never put the message given as `moment_message` in `words` too." in moment
 
@@ -894,6 +895,29 @@ def test_prepare_the_handoff_pack_gets_an_answer_at_once():
     # After the reference is chosen the final test is never opened, and the run tool takes `report --handoff`.
     assert ('For "Prepare the handoff pack", when the Study recorded no opening of the final test (the reference was chosen), run '
             '`report` with `hypotrail_run` and the arguments `--handoff` and `--out=`') in end
-    assert ('Otherwise answer at once in one sentence that preparing the handoff pack from this chat is "not supported in this version" '
-            "and that nothing was written.") in end
+    assert ('Otherwise answer at once with this sentence only, with no reason of your own: "Preparing the handoff pack from this '
+            'chat is not supported in this version: nothing was written."') in end
     assert "refuses to report" not in end
+
+
+def test_every_part_of_a_pause_goes_in_the_picker_at_its_first_presentation_as_at_a_re_ask():
+    """Spec 4.1: "With GitHub Copilot the whole message is the question of the picker call that ends the turn"."""
+    relay = section_of("1. Read the state, then relay the engine")
+    assert ("The person sees no tool call and no tool result, only the text you write and the picker's question: a part, fold, "
+            "card or refusal you read reaches them only when you write it.") in relay
+    pause = section_of("4. The pause message")
+    assert ("Where each part goes is the same at the first presentation and at every re-ask: the picker's question holds the whole "
+            "pause message, every part the pause has, in the order above") in pause
+    assert 'Only folds and the "Recorded" card are written as text before the picker call.' in pause
+    assert ("No part is left out because you read it, wrote it in an earlier message or will write it later: the person must see "
+            'the digest and "Recommended:" before they answer.') in pause
+    assert "stay in chat before their pickers" not in pause
+    assert "Mark it whenever it is true, at every presentation." in pause
+
+
+def test_the_guide_asks_nothing_of_its_own_before_planned_work_and_never_resends_a_refused_call_unannounced():
+    steps = section_of("3. The steps and the pauses, and only these")
+    assert ("Follow the returned plan until the next pause. Ask nothing before it, unless its confirmation was cancelled: a picker "
+            "offers only a pause's own `options`, or the end picker below.") in steps
+    refusal = section_of("6. After a refusal")
+    assert ("Send the refused call again, changed or not, only after that sentence and the person's answer.") in refusal
