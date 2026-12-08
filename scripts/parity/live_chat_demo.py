@@ -64,7 +64,6 @@ PROVIDER_VARIABLES = (KEY_VARIABLE, "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")
 # synthetic final-test export `the_study` binds.
 TABULAR_PREFIX = "HYPOTRAIL_TABULAR_"
 DEVELOPMENT_VARIABLES = ("HYPOTRAIL_TABULAR_DEV_FILE", "HYPOTRAIL_TABULAR_DEV_SHA256")
-FINAL_VARIABLES = ("HYPOTRAIL_TABULAR_FINAL_FILE", "HYPOTRAIL_TABULAR_FINAL_SHA256")
 DEFAULT_MODELS = {"guide": "anthropic/claude-sonnet-5-5", "person": "anthropic/claude-sonnet-5-5", "judge": "anthropic/claude-opus-5-5"}
 MAX_TOKENS = {"guide": 8_192, "person": 2_048, "judge": 16_000}
 # The context window of each default model, 1M tokens: the most input one call can be billed for. `fresh_review.py` bounds one call of
@@ -236,8 +235,11 @@ def child_environment(forwarded=DEVELOPMENT_VARIABLES) -> dict:
 
 def demo_environment() -> dict:
     """The environment of the demo's tool server and of each CLI it starts: `child_environment` with the final-test export as well,
-    which `the_study` binds to its synthetic file while the journey is walked."""
-    return child_environment((*DEVELOPMENT_VARIABLES, *FINAL_VARIABLES))
+    which `the_study` binds to its synthetic file while the journey is walked. The pair's names are the Track's own, read from it:
+    no script of this folder but the hosted final replay names them (`tests/test_hosted_tabular_final.py`)."""
+    from hypotrail.ml.tabular import development
+
+    return child_environment((*DEVELOPMENT_VARIABLES, development.FINAL_FILE_ENV, development.FINAL_PIN_ENV))
 
 
 def live_models(ids: dict, api_key: str) -> dict:
