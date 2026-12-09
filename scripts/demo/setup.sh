@@ -29,6 +29,7 @@ while [[ ${1:-} == --* ]]; do
 done
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
 demo=${1:-"$HOME/hypotrail demo"}
+mkdir -p "$demo" && demo=$(cd -- "$demo" && pwd)
 inputs="$demo/_demo-inputs"
 source_file="$inputs/source/auto-mpg.data"
 say() { printf '\n== %s\n' "$*"; }
@@ -70,6 +71,10 @@ cat > "$workspace/open-vscode.sh" <<OPEN
 #!/usr/bin/env bash
 # Quit VS Code, then reopen it on $workspace with the extension of $root and the demo exports.
 set -euo pipefail
+# Quitting VS Code would kill this script in its own terminal before it reopens VS Code.
+if [[ \${TERM_PROGRAM:-} == vscode ]]; then
+    echo "Run this from Terminal (not VS Code's terminal): \"\$0\"" >&2; exit 1
+fi
 source "$inputs/env.sh"
 code_cli=\$(command -v code || true)
 mac_cli="/Applications/Visual Studio Code.app/Contents/Resources/app/bin/code"
@@ -95,4 +100,8 @@ chmod +x "$workspace/open-vscode.sh"
 say "Ready"
 echo "Workspace: $workspace (Study: mpg, agent file in .github/agents/)."
 echo "Reopen VS Code later with: \"$workspace/open-vscode.sh\""
-if [[ $open == 1 ]]; then "$workspace/open-vscode.sh"; fi
+if [[ $open == 1 && ${TERM_PROGRAM:-} == vscode ]]; then
+    echo "This terminal is VS Code's own: quit VS Code, then run from Terminal: \"$workspace/open-vscode.sh\""
+elif [[ $open == 1 ]]; then
+    "$workspace/open-vscode.sh"
+fi
