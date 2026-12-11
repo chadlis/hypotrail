@@ -61,7 +61,8 @@ workspace="$demo/run-$n"
 study="$workspace/mpg"
 say "Study $study"
 mkdir -p "$workspace/.github/agents"
-cp "$root/clients/vscode/hypotrail-guide.agent.md" "$workspace/.github/agents/"
+# Without its fixed `tools:` list the agent keeps Copilot's tool search, which the picker needs on VS Code 1.149 (#678).
+sed '/^tools: \[/d' "$root/clients/vscode/hypotrail-guide.agent.md" > "$workspace/.github/agents/hypotrail-guide.agent.md"
 (cd "$root" && uv run --no-sync python -m hypotrail init --workload auto_mpg --study "$study" \
     --examples-dir "$inputs/examples" --memberships-file "$inputs/assignment.csv" ${init_flags[@]+"${init_flags[@]}"} --json >/dev/null)
 (cd "$root" && uv run --no-sync python -m hypotrail journey --study "$study" --part=pause --json >/dev/null)
